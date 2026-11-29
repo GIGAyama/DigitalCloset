@@ -3,16 +3,19 @@
  * GIGA Standard v5 §7 実測ツール
  *
  * 「読むだけでは分からない」ものを実ブラウザで測る。
- *   - コントラスト比（§2-8）
- *   - タップ領域 44px（§2-9。疑似要素の当たり判定込み）
- *   - 320px 幅での横スクロール（§2-1）
+ *   - コントラスト比（§2-8）            ┐
+ *   - タップ領域 44px（§2-9）            ├ 艦隊共通の scanPage（.claude/skills/giga-measure）
+ *   - 320px 幅での横スクロール（§2-1）  ┘
+ *   - 位置指定が奪われていないか（このアプリ固有）
  *   - JS エラー / CSP 違反 / 読み込み失敗（§2-13）
  *   - Service Worker の登録・初回リロード（§3-6, §7-5）
  *
  * 使い方: node tools/measure.mjs [--url http://localhost:4173/DigitalCloset/]
+ * （先に npm run build と npx vite preview で dist/ を 4173 番に出しておく）
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { scanPage } from '../.claude/skills/giga-measure/scripts/inpage.mjs';
 
 // playwright は「測るため」だけに要るもので、アプリの実行にも CI の品質ゲートにも要らない。
 // package.json の依存に入れるとブラウザの取得で CI が数分伸びるので、
@@ -39,156 +42,65 @@ const URL_ARG = process.argv.includes('--url')
   : 'http://localhost:4173/';
 
 // ---------------------------------------------------------------------------
-// ページの中で走らせる走査コード。
-// §7-2 の通り、色は文字列を数値で拾わずに 1px 実際に塗って読み返す。
-// Tailwind v4 の oklch() でも、将来 color(display-p3 …) が来ても壊れない。
+// コントラスト・タップ領域・横へのはみ出しは、艦隊共通の scanPage（giga-measure）で測る。
+// 以前はここに手書きの走査コードがあり、キャンバスで読んだ色を「アルファで割って」いた。
+// getImageData の値はもう割られているので 2 度割りになり、半透明の地が実際より明るく出て、
+// 比が実際より高く出る（＝基準を割っているのに合格に見える）。入力欄の案内文も測っていなかった。
+// 同じ測り方を 10 本が別々に持つと、直しがどれか 1 本にしか届かない。だから自前では持たない。
+// ⚠️ inpage.mjs は正本の写し。直すときは正本（GIGAyama.github.io/standards/skills/）を直す。
 // ---------------------------------------------------------------------------
-const SCAN = /* js */ `(() => {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 1;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  const parse = (s) => {
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = '#000';
-    ctx.fillStyle = s;
-    ctx.fillRect(0, 0, 1, 1);
-    const d = ctx.getImageData(0, 0, 1, 1).data;
-    const a = d[3] / 255;
-    return a === 0 ? [0, 0, 0, 0] : [d[0] / a, d[1] / a, d[2] / a, a];
-  };
-  const lum = ([r, g, b]) => {
-    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
-  const over = (fg, bg) => {
-    const a = fg[3];
-    return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
-  };
-  const ratio = (a, b) => {
-    const l1 = lum(a), l2 = lum(b);
-    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-  };
 
-  // 実効背景色。透明を遡り、グラデーションの場合は代表色を拾う。
-  // §7-2：backgroundColor だけ見ると「白の上の白（比1.0）」という誤報になる。
-  const effectiveBg = (el) => {
-    let node = el;
-    let acc = null;
-    while (node && node !== document.documentElement.parentNode) {
-      const cs = getComputedStyle(node);
-      let c = parse(cs.backgroundColor);
-      if (c[3] === 0 && cs.backgroundImage && cs.backgroundImage !== 'none') {
-        // グラデーションから色を1つ取り出す。無ければ諦めて上へ。
-        const m = cs.backgroundImage.match(/(rgba?\\([^)]*\\)|#[0-9a-f]{3,8}|oklch\\([^)]*\\)|hsla?\\([^)]*\\))/i);
-        if (m) c = parse(m[1]);
-      }
-      if (c[3] > 0) acc = acc ? over(acc, c) : c;
-      if (acc && acc[3] >= 0.999) return acc;
-      node = node.parentElement;
-    }
-    return acc || [255, 255, 255, 1];
-  };
+// §2-9 の 44px。quality.config.json に measure.tapMinPx が無いので、これまでの値のまま。
+const TAP_MIN_PX = 44;
 
-  const EMOJI = /\\p{Extended_Pictographic}/u;
-  const results = { contrast: [], tap: [], position: [] };
+// ---------------------------------------------------------------------------
+// 位置指定が奪われていないか（このアプリ固有の検査。共通の scanPage は見ない）。
+// 自分で足したクラス（.tap-44 など）が Tailwind の位置指定より後ろに並ぶと、
+// position を奪って要素が思わぬ場所へ飛ぶ。
+// 大きさも色も正常なので、数字の計測では絶対に気づけない。
+// ⚠️ ページの中で走るので、この関数の外にあるものを参照しないこと（evaluate には本文しか届かない）。
+// ---------------------------------------------------------------------------
+function scanPositions() {
+  const out = [];
   const seen = new Set();
-
   for (const el of document.querySelectorAll('*')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
-
-    // --- コントラスト -------------------------------------------------
-    const text = Array.from(el.childNodes)
-      .filter((n) => n.nodeType === 3)
-      .map((n) => n.textContent.trim())
-      .join('');
-    // §7-2：絵文字はフォント自身の色で描かれ CSS の color が効かないので除外
-    // §7-2：使用不可（disabled）は WCAG の対象外
-    const disabled = el.disabled === true || el.getAttribute('aria-disabled') === 'true'
-      || cs.cursor === 'not-allowed';
-    if (text && !EMOJI.test(text) && !disabled) {
-      const fg = parse(cs.color);
-      const bg = effectiveBg(el);
-      if (fg[3] > 0) {
-        const r = ratio(over(fg, bg), bg);
-        const px = parseFloat(cs.fontSize);
-        const bold = parseInt(cs.fontWeight, 10) >= 700;
-        const large = px >= 24 || (px >= 18.66 && bold);
-        const need = large ? 3 : 4.5;
-        if (r < need) {
-          const key = el.tagName + '|' + cs.color + '|' + text.slice(0, 20);
-          if (!seen.has(key)) {
-            seen.add(key);
-            results.contrast.push({
-              text: text.slice(0, 40), color: cs.color, bg: 'rgb(' + bg.slice(0, 3).map(Math.round).join(',') + ')',
-              ratio: +r.toFixed(2), need, fontSize: px, cls: (el.className || '').toString().slice(0, 90),
-            });
-          }
-        }
-      }
-    }
-
-    // --- 位置指定が奪われていないか ------------------------------------
-    // 自分で足したクラス（.tap-44 など）が Tailwind の位置指定より後ろに並ぶと、
-    // position を奪って要素が思わぬ場所へ飛ぶ。
-    // 大きさも色も正常なので、数字の計測では絶対に気づけない。
-    {
-      const cls = (el.className || '').toString();
-      for (const [name, want] of [['absolute', 'absolute'], ['fixed', 'fixed'], ['sticky', 'sticky']]) {
-        if (!new RegExp('(^|\\\\s)' + name + '(\\\\s|$)').test(cls)) continue;
-        if (cs.position === want) continue;
-        const key = 'pos|' + cls.slice(0, 60);
-        if (seen.has(key)) break;
-        seen.add(key);
-        results.position.push({
-          expected: want, actual: cs.position,
-          cls: cls.slice(0, 100),
-          text: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30),
-        });
-        break;
-      }
-    }
-
-    // --- タップ領域 ----------------------------------------------------
-    const tappable = ['BUTTON', 'A', 'SELECT'].includes(el.tagName)
-      || (el.tagName === 'INPUT' && ['button', 'submit', 'checkbox', 'radio', 'file'].includes(el.type))
-      || el.getAttribute('role') === 'button'
-      || el.hasAttribute('onclick');
-    if (tappable) {
-      // §2-9：::after で当たり判定だけ広げる手を使うので、疑似要素も含めて測る
-      let w = rect.width, h = rect.height;
-      for (const pe of ['::after', '::before']) {
-        const p = getComputedStyle(el, pe);
-        if (p.content === 'none') continue;
-        const pw = parseFloat(p.width), ph = parseFloat(p.height);
-        const mw = parseFloat(p.minWidth), mh = parseFloat(p.minHeight);
-        if (p.position === 'absolute') {
-          if (!Number.isNaN(pw)) w = Math.max(w, Number.isNaN(mw) ? pw : Math.max(pw, mw));
-          if (!Number.isNaN(ph)) h = Math.max(h, Number.isNaN(mh) ? ph : Math.max(ph, mh));
-        }
-      }
-      // ラベルで囲われた input はラベル側の大きさで判定する（§2-9）
-      const label = el.closest('label');
-      if (label && label !== el) {
-        const lr = label.getBoundingClientRect();
-        w = Math.max(w, lr.width); h = Math.max(h, lr.height);
-      }
-      if (w < 44 || h < 44) {
-        const key = 'tap|' + el.tagName + '|' + (el.className || '').toString().slice(0, 40) + '|' + (el.textContent || '').trim().slice(0, 16);
-        if (!seen.has(key)) {
-          seen.add(key);
-          results.tap.push({
-            tag: el.tagName, label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30),
-            w: +w.toFixed(1), h: +h.toFixed(1), cls: (el.className || '').toString().slice(0, 90),
-          });
-        }
-      }
+    const cls = (el.className || '').toString();
+    for (const want of ['absolute', 'fixed', 'sticky']) {
+      if (!new RegExp('(^|\\s)' + want + '(\\s|$)').test(cls)) continue;
+      if (cs.position === want) continue;
+      const key = cls.slice(0, 60);
+      if (seen.has(key)) break;
+      seen.add(key);
+      out.push({
+        expected: want, actual: cs.position,
+        cls: cls.slice(0, 100),
+        text: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30),
+      });
+      break;
     }
   }
-  return results;
-})()`;
+  return out;
+}
+
+// 1 画面ぶんを測り、これまでの報告の形（contrast / tap / position）へ写す。
+// checked は「0 件」を信じないための数。何も見ていないのに 0 件、を見分ける。
+async function measureScreen(page) {
+  const r = await page.evaluate(scanPage, { tapMinPx: TAP_MIN_PX });
+  const position = await page.evaluate(scanPositions);
+  return {
+    contrast: r.contrast.map((c) => ({
+      text: c.text, color: c.color, bg: c.background, ratio: c.ratio, need: c.required,
+      fontSize: c.fontSizePx, selector: c.selector,
+    })),
+    tap: r.taps.map((t) => ({ label: t.label, w: t.width, h: t.height, selector: t.selector })),
+    position,
+    checked: { ...r.checked, imageBackgrounds: r.skipped.imageBackgrounds, textChars: r.textChars },
+  };
+}
 
 // ---------------------------------------------------------------------------
 // 種データ。IndexedDB が空だと一覧・詳細・統計が「空状態」しか出ず、
@@ -282,8 +194,7 @@ async function main() {
         await page.locator(sel).first().click({ timeout: 5000 });
         await page.waitForTimeout(700);
       }
-      const r = await page.evaluate(SCAN);
-      report.screens.push({ name, contrast: r.contrast, tap: r.tap, position: r.position });
+      report.screens.push({ name, ...await measureScreen(page) });
     } catch (e) {
       report.screens.push({ name, skipped: String(e).slice(0, 120) });
     }
@@ -319,8 +230,7 @@ async function main() {
       if (await back.count()) { await back.first().click(); await page.waitForTimeout(400); }
       await go();
       await page.waitForTimeout(900);
-      const r = await page.evaluate(SCAN);
-      report.screens.push({ name, contrast: r.contrast, tap: r.tap, position: r.position });
+      report.screens.push({ name, ...await measureScreen(page) });
     } catch (e) {
       report.screens.push({ name, skipped: String(e).slice(0, 160) });
     }
@@ -338,18 +248,12 @@ async function main() {
   for (const [w, h] of [[320, 568], [375, 667]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(500);
-    report.overflow[`${w}x${h}`] = await page.evaluate(() => {
-      const de = document.documentElement;
-      const wide = [];
-      for (const el of document.querySelectorAll('*')) {
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > de.clientWidth + 1) {
-          wide.push({ tag: el.tagName, cls: (el.className || '').toString().slice(0, 60), right: Math.round(r.right) });
-        }
-      }
-      return { scrollWidth: de.scrollWidth, clientWidth: de.clientWidth,
-               overflow: de.scrollWidth > de.clientWidth + 1, offenders: wide.slice(0, 8) };
-    });
+    // 原因の候補は「いちばん外側」だけが返る（横スクロールの箱の中や fixed は数えない）
+    const { overflow: o } = await page.evaluate(scanPage, { tapMinPx: TAP_MIN_PX });
+    report.overflow[`${w}x${h}`] = {
+      scrollWidth: o.scrollWidth, clientWidth: o.clientWidth,
+      overflow: o.scrollWidth > o.clientWidth + 1, offenders: o.offenders,
+    };
   }
 
   await browser.close();
@@ -380,11 +284,13 @@ async function main() {
   }
   for (const s of report.screens) {
     if (s.skipped) { console.log(`\n[${s.name}] スキップ: ${s.skipped}`); continue; }
-    if (!s.contrast.length && !s.tap.length && !s.position.length) { console.log(`\n[${s.name}] 0件`); continue; }
-    console.log(`\n[${s.name}] contrast ${s.contrast.length} / tap ${s.tap.length} / position ${s.position.length}`);
+    // 何も見ていないのに 0 件、を見分けるため、確かめた数も出す
+    const basis = `（文字 ${s.checked.texts}・押せるもの ${s.checked.taps} を確認）`;
+    if (!s.contrast.length && !s.tap.length && !s.position.length) { console.log(`\n[${s.name}] 0件${basis}`); continue; }
+    console.log(`\n[${s.name}] contrast ${s.contrast.length} / tap ${s.tap.length} / position ${s.position.length}${basis}`);
     for (const p of s.position.slice(0, 8)) console.log(`   position: ${p.expected} のはずが ${p.actual} "${p.text}" ${p.cls}`);
-    for (const c of s.contrast.slice(0, 12)) console.log(`   比 ${c.ratio} (要 ${c.need}) ${c.color} on ${c.bg} "${c.text}" ${c.cls}`);
-    for (const t of s.tap.slice(0, 12)) console.log(`   ${t.w}x${t.h} <${t.tag}> "${t.label}" ${t.cls}`);
+    for (const c of s.contrast.slice(0, 12)) console.log(`   比 ${c.ratio} (要 ${c.need}) ${c.color} on ${c.bg} "${c.text}" ${c.selector}`);
+    for (const t of s.tap.slice(0, 12)) console.log(`   ${t.w}x${t.h} "${t.label}" ${t.selector}`);
   }
   console.log('\n→ tools/out/measure.json');
 }
