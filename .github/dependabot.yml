@@ -13,13 +13,15 @@
 #     Dependabot が同じ PR の中で上げ直すので、月をまたいでも本数は増えない
 #   ・npm のメジャー更新は受け取らない（GIGA Standard v5 絶対安全規則 6）。
 #     ignore の update-types は版の更新にだけ効くので、セキュリティ更新は届く
-#   ・Actions のメジャー更新は別の 1 本に束ねる。人が見てからマージする
+#   ・Actions のメジャー更新は別の 1 本に束ねる（minor / patch と混ぜない）
 #   ・出てから 7 日たった版だけを受け取る（cooldown）
 #
-# 緑の PR は、ポータルの夜の見まわり（fleet-prs.yml → tools/fleet-prs.mjs）が
-# 自動でマージする。マージするのはメジャーでない・CI が緑・main に追いついている
-# ものだけで、残りは Issue 1 本で人に知らせる。cooldown を長めにしてあるのは、
-# 公開されてすぐに乗っ取られた版を、そのまま自動で入れないため。
+# 立った PR は、ポータルの夜の見まわり（fleet-prs.yml → tools/fleet-prs.mjs）が見て、
+# 入れてよいものは自動でマージし、残りは Issue 1 本で人に知らせる。
+# どれを自動で入れるかの決まりは tools/fleet-prs.mjs の冒頭にだけ書いてある
+# （ここに写すと、決まりを変えるたびに 43 本へ配りなおすことになる）。
+# cooldown を長めにしてあるのは、公開されてすぐに乗っ取られた版を、
+# そのまま自動で入れないため。
 version: 2
 updates:
   - package-ecosystem: npm
