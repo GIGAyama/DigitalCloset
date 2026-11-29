@@ -1,19 +1,51 @@
+# ⚠️ 配布物です。正本は GIGAyama.github.io/standards/github/dependabot-npm.yml。
+#    ここを直しても次の配布で戻り、ほかのリポジトリにも届きません。
+#    このリポジトリだけ変えたいときは、standards-map.json の unmanaged に
+#    理由つきで宣言してから書き替えてください。
+#
+# 依存の更新を「たまらない形」で受け取るための設定（npm と GitHub Actions）。
+#
+# 2026-11-28 に数えたら、艦隊の 36 本に Dependabot の PR が 144 本たまっていた。
+# 依存 1 つにつき PR が 1 本立ち、誰もマージせず、知らされもしないまま
+# 8〜9 月から積もっていた。CI の結果も、PR が立った当時の main に対するものだった。
+#
+#   ・ひと月ぶんを、種類ごとに 1 本の PR に束ねる（groups）。束ねた PR は
+#     Dependabot が同じ PR の中で上げ直すので、月をまたいでも本数は増えない
+#   ・npm のメジャー更新は受け取らない（GIGA Standard v5 絶対安全規則 6）。
+#     ignore の update-types は版の更新にだけ効くので、セキュリティ更新は届く
+#   ・Actions のメジャー更新は別の 1 本に束ねる。人が見てからマージする
+#   ・出てから 7 日たった版だけを受け取る（cooldown）
+#
+# 緑の PR は、ポータルの夜の見まわり（fleet-prs.yml → tools/fleet-prs.mjs）が
+# 自動でマージする。マージするのはメジャーでない・CI が緑・main に追いついている
+# ものだけで、残りは Issue 1 本で人に知らせる。cooldown を長めにしてあるのは、
+# 公開されてすぐに乗っ取られた版を、そのまま自動で入れないため。
 version: 2
 updates:
-  # 依存の更新は月1回にまとめる。
-  # 週次にすると PR が溜まり、結局まとめて無検証でマージすることになる。
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 5
-    # メジャー更新は自動で上げない（GIGA Standard v5 絶対安全規則 6）。
-    # React 18→19 のような更新は、実際に動かして確かめてから人間が判断する。
+      interval: monthly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "monthly"
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      actions-major:
+        patterns: ["*"]
+        update-types: [major]
