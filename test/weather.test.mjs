@@ -185,6 +185,7 @@ test('都市を選ぶまでは、外へ何も送らない。選んだら 1 回�
   let reply = async () => ({ ok: true, json: async () => fake({ start: ymd() }) });
   globalThis.fetch = (url, opt) => { calls.push({ url: String(url), opt }); return reply(); };
   const warn = console.warn;
+  const clock = Date.now;
   console.warn = () => {};
   try {
     const { loadForecast, setPlace, weatherNow } = await import('../src/weather/store.js');
@@ -221,13 +222,29 @@ test('都市を選ぶまでは、外へ何も送らない。選んだら 1 回�
     assert.deepEqual([weatherNow().forecast, weatherNow().failed, calls.length], [null, 'blocked', before + 1], '都市を変えたら、前の都市の予報は使わない');
     await loadForecast();
     assert.equal(calls.length, before + 1);
+    const later = (minutes) => { Date.now = () => clock() + minutes * 60_000; return loadForecast(); };
+    await later(4);
+    assert.equal(calls.length, before + 1, '5 分は、ひとりでには取り直さない');
+    // 回数の上限で断られたら、向こうの言う時刻まで待つ。
+    reply = async () => ({ ok: false, status: 429, headers: new Headers({ 'retry-after': '7200' }) });
+    await later(6);
+    assert.deepEqual([calls.length, weatherNow().failed], [before + 2, 'crowded']);
+    await later(6 + 119);
+    assert.equal(calls.length, before + 2, '2 時間は、ひとりでには取り直さない');
+    reply = async () => ({ ok: false, status: 429, headers: new Headers() });
+    await later(6 + 121);
+    assert.equal(calls.length, before + 3);
+    await later(6 + 121 + 6);
+    assert.equal(calls.length, before + 4, '待つ長さが書いてなければ、5 分');
+    Date.now = clock;
 
     await setPlace(null);
     assert.deepEqual([kept.size, weatherNow().place, weatherNow().forecast], [0, null, null], 'やめたら、都市も予報も消す');
     await loadForecast(true);
-    assert.equal(calls.length, before + 1);
+    assert.equal(calls.length, before + 4);
   } finally {
     console.warn = warn;
+    Date.now = clock;
     delete globalThis.localStorage;
   }
 });

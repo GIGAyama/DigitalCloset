@@ -14,7 +14,7 @@ const HOUR = 3600_000;
 const OLD_MS = 3 * HOUR;        // これより前の予報は、取り直す
 const WAIT_MS = 10_000;
 const PATIENT_MS = 2500;        // 前の予報があるときに、新しい予報を待つ長さ。過ぎたら、前の予報で見せる
-const AGAIN_MS = 5 * 60_000;    // うまくいかなかったあと、ひとりでに取り直すまでの長さ
+const AGAIN_MS = 5 * 60_000;    // うまくいかなかったあと、ひとりでに取り直すまでの長さ。混み合っていて断られたら、向こうの言う長さまで
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { /* 覚えられなくても、開いている間は使える */ } };
@@ -26,10 +26,10 @@ const recall = () => {
   return { place, forecast: same(forecast, place) && forecast.days && Number.isFinite(forecast.at) ? forecast : null };
 };
 
-// busy … 取りに行っている / patient … まだ待たせてよい / failed … '' | 'offline' 圏外 | 'blocked' 取れなかった
+// busy … 取りに行っている / patient … まだ待たせてよい / failed … '' | 'offline' 圏外 | 'crowded' 混み合っていて断られた | 'blocked' 取れなかった
 let state = { ...recall(), busy: false, patient: false, failed: '' };
 let turn = 0;
-let failedAt = 0;
+let quiet = 0;   // この時刻までは、ひとりでには取りに行かない
 const watchers = new Set();
 const set = (patch) => { state = { ...state, ...patch }; watchers.forEach((fn) => fn()); };
 export const weatherNow = () => state;
@@ -37,7 +37,7 @@ export const weatherNow = () => state;
 /** 取り直すころか。新しいものがあるか、うまくいかなかったばかりなら、まだ行かない。 */
 const isDue = ({ forecast }, now = Date.now()) => {
   const age = forecast ? now - forecast.at : Infinity;
-  return !(age >= 0 && age < OLD_MS && forecast.days[ymd()]) && now - failedAt >= AGAIN_MS;
+  return !(age >= 0 && age < OLD_MS && forecast.days[ymd()]) && now >= quiet;
 };
 
 const load = async (place) => {
@@ -47,20 +47,24 @@ const load = async (place) => {
   const stop = new AbortController();
   const timers = [setTimeout(() => stop.abort(), WAIT_MS), setTimeout(() => { if (turn === mine) set({ patient: false }); }, PATIENT_MS)];
   set({ busy: true, patient: true, failed: '' });
+  let why = 'blocked';
+  let rest = AGAIN_MS;
   try {
     const res = await fetch(forecastUrl(place), { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: stop.signal });
+    // 頼める回数は、同じ回線を使う人（学校など）の分を合わせて数えられる。上限になると断られ、いつまで待てばよいかが付いてくる。
+    if (res.status === 429) { why = 'crowded'; rest = Math.max(rest, res.headers.get('retry-after') * 1000 || 0); }
     if (!res.ok) throw new Error(`天気予報の返事が ${res.status} でした`);
     const days = readForecast(await res.json());
     if (turn !== mine) return;   // 待っている間に、都市が変わった
     const next = { lat: place.lat, lng: place.lng, at: Date.now(), days };
     write(FORECAST, next);
-    failedAt = 0;
+    quiet = 0;
     set({ forecast: next, busy: false });
   } catch (err) {
     if (turn !== mine) return;
     console.warn('天気予報を取れませんでした', err);
-    failedAt = Date.now();
-    set({ busy: false, failed: navigator.onLine === false ? 'offline' : 'blocked' });
+    quiet = Date.now() + rest;
+    set({ busy: false, failed: navigator.onLine === false ? 'offline' : why });
   } finally {
     timers.forEach(clearTimeout);
   }
@@ -76,7 +80,7 @@ export const loadForecast = (force = false) => {
 /** 都市を決める。null なら、天気予報を使うのをやめて、都市も予報も端末から消す。 */
 export const setPlace = (place) => {
   turn += 1;
-  failedAt = 0;
+  quiet = 0;
   write(PLACE, place);
   const forecast = same(state.forecast, place) ? state.forecast : null;
   if (!forecast) write(FORECAST, null);
@@ -112,7 +116,7 @@ export const forecastOn = async (date) => {
  *   place  … 選んである都市。まだなら null
  *   status … 'none' 都市を選んでいない（か、7 日より先の日） / 'loading' 待っている / 'ready' ある / 'failed' 取れなかった
  *   day    … dayWeather() のまとめ。無ければ null / at … その予報を取ってきた時刻
- *   failed … 取れなかったわけ（'offline' か 'blocked'）。前の予報を見せているときも入る / retry() … もう一度取りに行く
+ *   failed … 取れなかったわけ（上の state と同じ）。前の予報を見せているときも入る / retry() … もう一度取りに行く
  */
 export const useWeather = (date) => {
   const now = useSyncExternalStore(subscribe, weatherNow);

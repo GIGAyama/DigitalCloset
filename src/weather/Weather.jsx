@@ -41,7 +41,11 @@ export const Source = ({ className }) => (
 );
 
 /** 取れなかったわけ。学校の回線では、知らない宛先が止められていることが多い。 */
-export const whyFailed = (failed) => (failed === 'offline' ? 'いまは、インターネットにつながっていません。' : '学校や職場の回線では、止められていることがあります。');
+const WHY = {
+  offline: 'いまは、インターネットにつながっていません。',
+  crowded: 'サービスが混み合っています。時間をおくと、また取れます。',
+  blocked: '学校や職場の回線では、止められていることがあります。',
+};
 /** 「きのう21時」のように、予報を取ってきた時刻。 */
 export const timeOf = (at) => { const d = new Date(at); const day = ymd(d); return `${day === ymd() ? '' : ago(day, ymd())}${d.getHours()}時`; };
 
@@ -78,7 +82,7 @@ export function WeatherBox({ day, weather, onPlace, className }) {
             <p className="font-bold text-gray-900 leading-snug"><span className="sr-only">{day}の{place.name}は、</span>{sky.text}</p>
             <Temps day={sky} className="block text-sm text-gray-700 mt-0.5" />
           </div>
-        ) : <p role="status" className="text-sm text-gray-700 leading-relaxed">{waiting ? '天気予報を見ています…' : <><b className="block text-gray-900">天気予報を取れませんでした</b>{whyFailed(failed)}いまの季節に合わせて選びます。</>}</p>}
+        ) : <p role="status" className="text-sm text-gray-700 leading-relaxed">{waiting ? '天気予報を見ています…' : <><b className="block text-gray-900">天気予報を取れませんでした</b>{WHY[failed]}いまの季節に合わせて選びます。</>}</p>}
       </div>
       {tip && <p className="text-sm text-gray-700 leading-relaxed mt-1.5">{tip}</p>}
       {sky && failed && <p role="status" className="text-xs text-gray-700 leading-relaxed mt-1.5">新しい予報を取れなかったので、{timeOf(at)}の予報です。</p>}
