@@ -4,7 +4,8 @@
 process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBackup, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeBackup } from '../src/lib/makeBackup.js';
 import { tidyCoord, tidyItem } from '../src/lib/items.js';
 import { moveOption, putBack, storeOption, storedOption, strays, whyNot, withOption, withOptions } from '../src/lib/options.js';
 import { addedSince, brief, joinBackups, planImport, tally } from '../src/lib/transfer.js';

@@ -11,7 +11,8 @@ import { ago, daysBetween, jpDate, shiftDays, yearOf, ymd } from '../src/lib/dat
 import { EMPTY_QUERY, NONE, autoName, costPerWear, countFilters, daysUnworn, fillBlank, filterItems, formErrors, isIdle, moneyByYear, monthlyWears, presetYear, sortItems, tidyCoord, tidyItem, tidyLog, toDay, toPrice, toYear, valuesOf, wearStats } from '../src/lib/items.js';
 import { eventChoices, isEmptyNote, lastTime, lastYear, tidyNote, wornByDay } from '../src/lib/days.js';
 import { isDue, saved, tidyWish } from '../src/lib/wishes.js';
-import { makeBackup, makeCsv, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeCsv, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeBackup } from '../src/lib/makeBackup.js';
 import { backTo } from '../src/db.js';
 import { initialJs } from '../scripts/lib/local-checks.mjs';
 

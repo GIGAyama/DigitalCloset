@@ -1,5 +1,5 @@
 /**
- * 書き出しと読み込みのファイルの形と、いまの内容との合わせ方。
+ * 書き出しと読み込みのファイルの形と、いまの内容との合わせ方。ファイルを作るのは makeBackup.js。
  *
  *   { app, version, exportedAt, items, wearLogs, coords, notes, wishes, photos, gone, categories, colors }
  *   gone … 消したものの印 { id, at }
@@ -9,17 +9,6 @@
 import { isDay, tidyCoord, tidyItem, tidyLog } from './items.js';
 import { isEmptyNote, tidyNote } from './days.js';
 import { tidyWish } from './wishes.js';
-
-export const makeBackup = (data, at = new Date()) => {
-  // ここに在るものの「消した印」は書かない（ほかの端末で消した写真が、この端末にはまだ在るときに残る）。
-  // 書くと、新しい端末へ移したときに「前に消したもの」に数えて、入れずに終わる。
-  const here = new Set([data.items, data.wearLogs, data.coords, data.wishes, data.photos].flatMap((l) => l || []).map((x) => x.id));
-  return JSON.stringify({
-    app: 'digital-wardrobe', version: 3, exportedAt: at.toISOString(),
-    counts: { items: data.items.length, wearLogs: data.wearLogs.length, coords: data.coords.length },
-    ...data, gone: (data.gone || []).filter((g) => !here.has(g.id)),
-  });
-};
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const words = (v) => [...new Set(list(v).filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean))];

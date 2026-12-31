@@ -48,7 +48,7 @@ export function OutfitCard({ itemIds, reason, title, date, onDislike, children, 
   };
 
   return (
-    <Card as="article" className={cx('max-[359px]:!p-4 short:!p-4', className)}>
+    <Card as="article" className={cx('short:!p-4', className)}>
       {title && <h3 className="text-xs font-bold text-blue-700 mb-2">{title}</h3>}
       <Outfit wrap ids={itemIds} />
       {reason && <p className="text-sm text-gray-700 leading-relaxed mt-3">{reason}</p>}

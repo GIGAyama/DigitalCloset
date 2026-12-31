@@ -5,7 +5,7 @@ process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, EMPTY_QUERY, NONE, filterItems, tidyItem, wearStats } from '../src/lib/items.js';
-import { choiceText, choicesOf, cleared, conditions, ending, looksLost, moveTo, phrases, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
+import { choiceText, choicesOf, cleared, conditions, ending, looksLost, moveTo, phrases, pieces, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
 
 const DAY = 86400000;
 const TODAY = '2026-12-31';
@@ -38,17 +38,35 @@ test('名前は、言葉の切れ目で折り返す', () => {
   assert.equal(cut("Levi's 501"), "Levi's 501");
   assert.equal(cut('白のオックスフォードシャツ'), null, '切れ目で切ると 3 行になる');
   assert.equal(cut('ネイビーのテーラードジャケット'), null);
+  assert.equal(cut('白のノースリーブブラウス'), '白の｜ノースリーブ｜ブラウス');
   assert.equal(cut(''), '');
   const wide = (name) => phrases(name, 10)?.join('｜') ?? null;
   assert.deepEqual([cut('カーキのマウンテンパーカー'), wide('カーキのマウンテンパーカー'), wide('ネイビーのクルーネックプルオーバーニット')], [null, 'カーキの｜マウンテン｜パーカー', null], '広いカードなら 2 行に入る');
   for (const name of ['母の服（青）', '夏用  帽子 / 紺', 'ｽｰﾂ上下・紺', '\u{1F455}の服', 'むらさき']) assert.equal(phrases(name).join(''), name, '文字が消えたり増えたりしない');
 });
 
-test('途中で折り返す長い言葉は、終わりの 2 文字を離さない', () => {
+test('2 行に入らない長い名前は、カタカナの中でも読める所で分ける', () => {
+  const cut = (name) => pieces(name).join('｜');
+  assert.equal(cut('白のオックスフォードシャツ'), '白の｜オックス｜フォード｜シャツ');
+  assert.equal(cut('黒のタートルネックニット'), '黒の｜タートル｜ネック｜ニット');
+  assert.equal(cut('紺のウィンドブレーカー'), '紺の｜ウィンド｜ブレーカー');
+  assert.equal(cut('チャコールグレーのカーディガン'), 'チャコール｜グレーの｜カーディガン');
+  assert.equal(cut('エアリズムコットンオーバーサイズTシャツ'), 'エアリズム｜コットン｜オーバー｜サイズ｜Tシャツ');
+  assert.equal(cut('白のハイネックセーター'), '白の｜ハイネック｜セーター', '1 行に入る短い言葉は切らない');
+  assert.equal(cut('White Mountaineering GORE-TEX'), 'White ｜Mountaineering ｜GORE-TEX');
+  for (const word of ['ワンピース', 'カーディガン', 'レースのスカート', 'ウールコート', 'スカート', '長袖', "Levi's 501", ' Nike  Air ', '']) assert.equal(pieces(word).join(''), word, '文字が消えたり増えたりしない');
+  assert.deepEqual([cut('ストライプ'), cut('グレーディング'), cut('プリーツスカート')], ['ストライプ', 'グレーディング', 'プリーツ｜スカート'], '言葉のはじめや、べつの言葉の途中では切らない');
+});
+
+test('途中で折り返す長い言葉は、終わりのひとまとまりを離さない', () => {
   assert.deepEqual(ending('カーディガン'), ['カーディ', 'ガン']);
-  assert.deepEqual(ending('ジャケット'), ['ジャケ', 'ット']);
-  assert.deepEqual(ending('手放した服：スウェットパンツ'), ['手放した服：スウェットパ', 'ンツ']);
-  for (const word of ['シャツ', 'ストライプの', '長袖', 'Tシャツ', "Levi's 501", '']) assert.deepEqual(ending(word), [word], '短い言葉と、カタカナで終わらない言葉は、そのまま');
+  assert.deepEqual(ending('ジャケット'), ['ジャ', 'ケット'], '「ット」のように、小さい字では始めない');
+  assert.deepEqual(ending('ワンピース'), ['ワン', 'ピース'], '「ー」では始めない');
+  assert.deepEqual(ending('イヤリング'), ['イヤ', 'リング'], '「ン」では始めない');
+  assert.deepEqual(ending('オックスフォード'), ['オックス', 'フォード']);
+  assert.deepEqual([ending('Mountaineering '), ending('JACKET'), ending('GORE-TEX ')], [['Mountaineer', 'ing '], ['JACKET'], ['GORE-TEX ']], '英語は、長い言葉だけ');
+  assert.deepEqual(ending('手放した服：スウェットパンツ'), ['手放した服：スウェット', 'パンツ']);
+  for (const word of ['スウェット', 'シャツ', 'ストライプの', '長袖', 'Tシャツ', "Levi's 501", '']) assert.deepEqual(ending(word), [word], '短い言葉と、カタカナで終わらない言葉は、そのまま');
 });
 
 test('しぼっている条件を言葉にし、1 つずつ外せる', () => {

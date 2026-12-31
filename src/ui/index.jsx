@@ -4,7 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
-import { ending, phrases } from '../lib/shelf.js';
+import { ending, pieces } from '../lib/shelf.js';
 import { useBackToClose, useNav } from '../nav.jsx';
 import { forget } from './inbox.js';
 
@@ -63,7 +63,7 @@ export function Page({ bar, width = 'max-w-3xl', className, children }) {
   );
 }
 
-export const Card = ({ className, children, as: Tag = 'section', ...rest }) => <Tag {...rest} className={cx('bg-white p-5 rounded-3xl border border-gray-100 shadow-sm', className)}>{children}</Tag>;
+export const Card = ({ className, children, as: Tag = 'section', ...rest }) => <Tag {...rest} className={cx('bg-white p-5 max-[359px]:p-4 rounded-3xl border border-gray-100 shadow-sm', className)}>{children}</Tag>;
 
 export const Heading = ({ icon: Icon, children, action, className }) => (
   <div className={cx('flex items-center justify-between gap-2 mb-3', className)}>
@@ -178,18 +178,19 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
 }
 
 /**
+ * 分けた名前（parts）を、切れ目でだけ折り返すようにして並べる。
+ * 1 行に入らない長い言葉も、終わりのひとまとまりは離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
+ * ひらがなや漢字が長く続く所は、どこで切れてもよいことにする（words-long）。行の頭に来てはいけない字は、ブラウザが避ける。
+ */
+export const cutAt = (parts) => parts.map((p, n) => {
+  const [head, tail] = ending(p);
+  return <React.Fragment key={n}>{n > 0 && <wbr />}{head.length > 8 ? <span className="words-long">{head}</span> : head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
+});
+/**
  * 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。
- * 1 行に入らない長い言葉も、終わりの 2 文字は離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
  * ⚠️ 押すものの中で使う。字を細かく分けるので、見出しや文に使うと、スマホの読み上げが途中でとぎれることがある（見出しは NameTitle、文は NameText）。
  */
-export const Name = ({ text, className }) => (
-  <span className={cx('words', className)}>
-    {phrases(text, Infinity).map((p, n) => {
-      const [head, tail] = ending(p);
-      return <React.Fragment key={n}>{n > 0 && <wbr />}{head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
-    })}
-  </span>
-);
+export const Name = ({ text, className }) => <span className={cx('words', className)}>{cutAt(pieces(text))}</span>;
 
 /** 見出しにする名前。細かく分けた字がひと続きに読まれるよう、見出しそのものにも名前を付けておく。 */
 export const NameTitle = ({ as: Tag = 'h3', text, ...rest }) => <Tag aria-label={text} {...rest}><Name text={text} /></Tag>;
