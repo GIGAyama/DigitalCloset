@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, normalize, extname } from 'node:path';
+import { reply } from './fake-forecast.mjs';
 
 let chromium;
 try {
@@ -117,14 +118,48 @@ const externalBlocked = await page.evaluate(() => new Promise((resolve) => {
 ok('許していない CDN からの script が止まる', externalBlocked === true,
   externalBlocked ? '読み込まれなかった' : '読み込まれてしまった');
 
-// --- 6. 外へは 1 つも出ないこと ---------------------------------------------
-// AI も端末の中で動くので、外の宛先は 1 つも許していない。
+// --- 6. 許していない宛先へは出ないこと ---------------------------------------
+// AI は端末の中で動くので、許している外の宛先は、天気予報の api.open-meteo.com だけ。
 // 前の版で使っていた宛先へ送ろうとして、止まることを見る。
 const strayBlocked = await page.evaluate(() =>
   fetch('https://generativelanguage.googleapis.com/').then(() => false, () => true));
 ok('外の宛先への通信が止まる',
   strayBlocked && violations.some((v) => /generativelanguage/.test(v)),
   strayBlocked ? '送られなかった' : '送られてしまった');
+
+// --- 7. 天気予報に送るのは、都市の位置だけ ------------------------------------
+// CSP は宛先しか見ない。許した宛先へ何が出ていくかは、都市を選ぶところまで動かして、ここで見る。
+// まっさらな状態から始め、外への通信をぜんぶ控える。本物へは送らず、作りものの予報を返す。
+const fresh = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+const sent = [];
+await fresh.route((url) => url.origin !== new URL(URL_BASE).origin, async (route) => {
+  const req = route.request();
+  sent.push({ url: new URL(req.url()), method: req.method(), body: req.postData(), headers: await req.allHeaders() });
+  await route.fulfill(reply());
+});
+const app = await fresh.newPage();
+await app.goto(URL_BASE, { waitUntil: 'networkidle' });
+await app.getByRole('button', { name: '設定タブ' }).click();
+await app.getByRole('button', { name: '都市を選ぶ' }).click();
+await app.getByLabel('都道府県').selectOption('東京都');
+await app.getByLabel('市区町村').selectOption('新宿区');
+await app.waitForTimeout(1500);
+ok('都市を選ぶまで、外へは何も送らない', sent.length === 0, sent.length ? sent[0].url.href.slice(0, 120) : '0 件');
+
+await app.getByRole('button', { name: 'この都市にする' }).click();
+const shown = await app.getByText('最高').first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+await app.waitForTimeout(1500);
+const FIXED = ['daily', 'forecast_days', 'hourly', 'timezone', 'wind_speed_unit'];   // どの端末でも同じ値
+const stray = sent.flatMap(({ url, method, body, headers }) => [
+  url.origin !== 'https://api.open-meteo.com' && `宛先 ${url.origin}`,
+  method !== 'GET' && method, body && '本文',
+  ...['cookie', 'referer', 'authorization'].filter((h) => headers[h]),
+  ...[...url.searchParams.keys()].filter((k) => ![...FIXED, 'latitude', 'longitude'].includes(k)),
+  ...['latitude', 'longitude'].filter((k) => !/^-?\d+(\.\d{1,2})?$/.test(url.searchParams.get(k) || '')).map((k) => `${k} が細かすぎる`),
+].filter(Boolean));
+ok('天気予報へ送るのは、都市の位置だけ', sent.length === 1 && stray.length === 0,
+  stray.length || sent.length !== 1 ? `${sent.length} 件 ${stray.join('・')}` : `1 件。緯度 ${sent[0].url.searchParams.get('latitude')}・経度 ${sent[0].url.searchParams.get('longitude')} と、決まった条件だけ`);
+ok('受け取った予報が画面に出る', shown, shown ? '最高・最低気温が出た' : '出なかった（CSP で止まっていないか）');
 
 await browser.close();
 await new Promise((r) => server.close(r));
