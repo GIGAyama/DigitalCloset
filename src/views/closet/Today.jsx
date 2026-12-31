@@ -21,7 +21,8 @@ export function Today() {
   // 狭い画面では「+3」も入れて 4 つまでにし、1 行に収める。2 行になると、そのぶん服の写真が下がる。
   const show = worn.length > SHOW && !roomy ? SHOW - 1 : SHOW;
   const small = worn.length > 2 && 'max-[359px]:w-7 max-[359px]:h-7 short:w-7 short:h-7';
-  const open = (more) => go({ tab: 'calendar', view: 'main', date: today, ...more });
+  // 日付は渡さない。渡すと、次の日の朝に続きから開いたとき、きのうの日付のまま記録が始まる。
+  const open = (more) => go({ tab: 'calendar', view: 'main', ...more });
 
   const label = (
     <span className="flex-1 basis-[5.5rem] leading-tight">

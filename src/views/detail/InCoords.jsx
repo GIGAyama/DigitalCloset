@@ -32,7 +32,7 @@ export function InCoords({ item }) {
                 <span className="flex items-start gap-2 mb-2">
                   <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="flex-auto min-w-0">
-                      <span className="block text-sm font-bold text-gray-900 leading-snug line-clamp-2">{c.name || mates(c)}</span>
+                      <span className="text-sm font-bold text-gray-900 leading-snug line-clamp-2">{c.name || mates(c)}</span>
                       {lacks(c) && <span className="block mt-0.5 text-xs text-gray-600">手放した服が入っています</span>}
                     </span>
                     {c.rating > 0 && <Stars value={c.rating} />}

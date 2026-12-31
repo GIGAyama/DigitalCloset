@@ -1,8 +1,8 @@
 /**
  * クローゼットの一覧に関わる計算。画面にもデータベースにも触らないので、そのまま確かめられる。
  */
-import { ago, daysBetween, ymd } from './date.js';
-import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, isAllYear, valuesOf, wearCount, yen } from './items.js';
+import { ago, daysBetween, fromYmd, ymd } from './date.js';
+import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, seasonNow, valuesOf, wearCount, yen } from './items.js';
 
 /** 並び順 → カードに出す値。くらべている値を見せないと、並んだわけが分からない。 */
 const SHOWN = {
@@ -64,15 +64,20 @@ export const choicesOf = (key, items, query, wears, today = ymd(), order = []) =
   return [ALL, ...valuesFor(key, items, order)].map((value) => ({ value, count: filterItems(rest, { [key]: value, onlySeason: query.onlySeason }, wears, today).length }));
 };
 
-/** 「1年中着る服をのぞく」がはたらくのは、春・夏・秋・冬のどれかでしぼっているときだけ。 */
+/** 衣がえで残す服をのぞけるのは、春・夏・秋・冬のどれかでしぼっているときだけ。 */
 export const bySeason = (query) => SEASONS.includes(query.season);
-/** いまの条件に合う服のうち、1 年中着る服の数。「1年中着る服をのぞく」で、いくつ減るか。 */
-export const allYearCount = (items, query, wears, today = ymd()) => (bySeason(query) ? filterItems(items, { ...query, onlySeason: false }, wears, today).filter(isAllYear).length : 0);
+/** 衣がえで残す服の呼び方。「1年中着る服」か、「春も着る服」。 */
+export const stayText = (season, today = ymd()) => { const now = seasonNow(fromYmd(today)); return season === now ? '1年中着る服' : `${now}も着る服`; };
+/** 衣がえで残す服をのぞくと、いくつ減るか。 */
+export const stayCount = (items, query, wears, today = ymd()) => {
+  const left = (onlySeason) => filterItems(items, { ...query, onlySeason }, wears, today).length;
+  return bySeason(query) ? left(false) - left(true) : 0;
+};
 
 /** しぼっている条件を [{ key, text, off }] にする。off は、外すときに query へ重ねるもの。 */
-export const conditions = (query) => [
+export const conditions = (query, today = ymd()) => [
   ...KEYS.filter((k) => query[k] !== ALL).map((key) => ({ key, text: choiceText(key, query[key]), off: { [key]: ALL } })),
-  ...(query.onlySeason && bySeason(query) ? [{ key: 'onlySeason', text: '1年中着る服をのぞく', off: { onlySeason: false } }] : []),
+  ...(query.onlySeason && bySeason(query) ? [{ key: 'onlySeason', text: `${stayText(query.season, today)}をのぞく`, off: { onlySeason: false } }] : []),
   ...(query.favorite ? [{ key: 'favorite', text: 'お気に入り', off: { favorite: false } }] : []),
   ...(query.idle ? [{ key: 'idle', text: 'しばらく着ていない', off: { idle: false } }] : []),
 ];

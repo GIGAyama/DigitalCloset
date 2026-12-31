@@ -5,7 +5,7 @@ process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, EMPTY_QUERY, NONE, filterItems, tidyItem, wearStats } from '../src/lib/items.js';
-import { allYearCount, choiceText, choicesOf, cleared, conditions, looksLost, moveTo, phrases, shouldBackUp, tileNote, valuesBefore, wornOn } from '../src/lib/shelf.js';
+import { choiceText, choicesOf, cleared, conditions, looksLost, moveTo, phrases, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn } from '../src/lib/shelf.js';
 
 const DAY = 86400000;
 const TODAY = '2026-12-31';
@@ -49,7 +49,8 @@ test('しぼっている条件を言葉にし、1 つずつ外せる', () => {
   const after = list.reduce((q, c) => ({ ...q, ...c.off }), query);
   assert.deepEqual(after, { ...EMPTY_QUERY, text: 'ニット', sort: 'price_low' });
   assert.deepEqual(conditions(EMPTY_QUERY), []);
-  assert.deepEqual(conditions({ ...EMPTY_QUERY, season: '冬', onlySeason: true }).map((c) => c.text), ['冬', '1年中着る服をのぞく']);
+  assert.deepEqual(conditions({ ...EMPTY_QUERY, season: '冬', onlySeason: true }, '2026-12-31').map((c) => c.text), ['冬', '1年中着る服をのぞく']);
+  assert.deepEqual(conditions({ ...EMPTY_QUERY, season: '冬', onlySeason: true }, '2027-04-10').map((c) => c.text), ['冬', '春も着る服をのぞく']);
   assert.deepEqual(conditions({ ...EMPTY_QUERY, onlySeason: true }), [], '季節を選んでいなければ、はたらかない');
   assert.deepEqual(conditions({ ...EMPTY_QUERY, season: NONE, onlySeason: true }), [{ key: 'season', text: '季節なし', off: { season: ALL } }], 'ダッシュボードの「季節の入っていない服」から来たとき');
   assert.deepEqual(cleared(query), { ...EMPTY_QUERY, sort: 'price_low' });
@@ -129,7 +130,7 @@ test('季節の入っていない服も選べて、1年中着る服は、季節�
   assert.deepEqual(list({}), ['すべて 5', '春 2', '夏 3', '秋 3', '冬 3', '季節なし 1']);
   assert.deepEqual(list({ season: '冬', onlySeason: true }), ['すべて 5', '春 0', '夏 1', '秋 1', '冬 1', '季節なし 1'], 'のぞいたあとの数');
   assert.equal(choicesOf('season', items.slice(0, 4), EMPTY_QUERY, wears, TODAY).length, 5, '季節の入っていない服が無ければ、候補に出さない');
-  const count = (query) => allYearCount(items, { ...EMPTY_QUERY, ...query }, wears, TODAY);
+  const count = (query) => stayCount(items, { ...EMPTY_QUERY, ...query }, wears, TODAY);
   assert.deepEqual([count({}), count({ season: NONE }), count({ season: '冬' }), count({ season: '冬', onlySeason: true }), count({ season: '夏', category: '靴' })], [0, 0, 2, 2, 1]);
   // 出している数だけ、ほんとうに減る
   for (const season of ['春', '夏', '秋', '冬']) {

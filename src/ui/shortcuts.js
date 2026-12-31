@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { moveTo } from '../lib/shelf.js';
 
 /** 設定の画面に出す一覧。[押すキー, できること] */
 export const SHORTCUTS = [
@@ -6,7 +7,7 @@ export const SHORTCUTS = [
   ['/', '服を探す'],
   ['N', '服を登録する'],
   ['← →', '前の服・次の服（詳細）、前の月・次の月（カレンダー）'],
-  ['Ctrl + Enter', '保存する・終わる（登録・確かめる・編集・コーデ・まとめて入れる）'],
+  ['Ctrl + Enter', '保存する・記録する・終わる'],
   ['Ctrl + V', 'コピーした写真で登録する'],
   ['Ctrl + Z', '知らせの「元に戻す」を押す'],
   ['Esc', '閉じる・1つ戻る'],
@@ -41,4 +42,20 @@ export const useShortcuts = (keys) => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+};
+
+/**
+ * ます目に並べた服の中を、矢印・Home・End で動く。box の子が 1 マスで、その中のはじめのボタンへ移る。
+ * 使う側は、Tab で止まるマスを 1 つだけにする（ほかは tabIndex={-1}）。服が 300 着あっても、1 回で通りぬけられるように。
+ */
+export const moveInGrid = (e, box) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const cells = [...box.children];
+  const from = cells.findIndex((c) => c.contains(document.activeElement));
+  const to = moveTo(e.key, from, cells.length, getComputedStyle(box).gridTemplateColumns.split(' ').length);
+  if (from < 0 || to === from) return;
+  e.preventDefault();
+  const next = cells[to].matches('button') ? cells[to] : cells[to].querySelector('button');
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest' });   // focus にまかせると、貼りついた帯の下に隠れることがある
 };

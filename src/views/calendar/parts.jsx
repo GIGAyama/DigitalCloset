@@ -69,7 +69,7 @@ export function RecordBar({ ids, plan, onRecord }) {
       {ids.length > 0
         ? <Thumbs items={ids.map((id) => byId.get(id)).filter(Boolean).reverse()} max={3} className="w-10 h-10 max-[359px]:w-8 max-[359px]:h-8" />
         : <p role={missed ? 'alert' : undefined} className={cx('flex-1 text-sm leading-snug', missed ? 'font-bold text-red-700' : 'text-gray-700')}>{missed ? '服を1着以上選んでください' : '写真を押して選びます'}</p>}
-      <Button kind="main" busy={busy} onClick={record} className="flex-1">{ids.length ? `${ids.length}着を${plan ? '予定に入れる' : '記録する'}` : plan ? '予定に入れる' : '記録する'}</Button>
+      <Button kind="main" busy={busy} data-save onClick={record} className="flex-1">{ids.length ? `${ids.length}着を${plan ? '予定に入れる' : '記録する'}` : plan ? '予定に入れる' : '記録する'}</Button>
     </div>
   );
 }

@@ -60,7 +60,7 @@ test('読めない値段と年は、保存する前に知らせる。空のま�
 });
 
 test('値段の書き方のちがいを読む', () => {
-  for (const [v, want] of [['1.2万', 12000], ['1万2000', 12000], ['1万2千円', 12000], ['2万円', 20000], ['3千円', 3000], ['約3000', 3000], ['39.99', 40], ['12 800', 12800], ['¥ 12,800 円', 12800],
+  for (const [v, want] of [['1.2万', 12000], ['1万2000', 12000], ['1万2千円', 12000], ['2万円', 20000], ['3千円', 3000], ['約3000', 3000], ['39.99', 40], ['12 800', 12800], ['¥ 12,800 円', 12800], ['1 234 567', 1234567], ['3990 2点', 3990], ['3,990 20%OFF', 3990], ['20％OFF 3,990円', 3990], ['50%', null],
     ['4,980(税込5,478)', 5478], ['¥3,990（税込4,389）', 4389], ['5,478円（税込）', 5478], ['税抜 3,628円 税込価格：3,990円', 3990], ['3,990円〜4,990円', 3990], ['¥3,990', 3990], ['３９９０円', 3990], ['3990.00', 3990], [3990, 3990], [0, 0], ['0', 0], ['', null], [null, null], [undefined, null], ['未定', null], [NaN, null], [-5, null]]) assert.equal(toPrice(v), want, String(v));
 });
 
@@ -72,6 +72,10 @@ test('形のくずれたデータでも、画面が使える形になる', () =>
   assert.equal(tidyLog({ id: 1, itemId: 'a', date: '2026/12/31' }).date, '2026-12-31');
   assert.deepEqual(tidyItem({ id: 1, seasons: ['冬', '春', '梅雨'] }).seasons, ['春', '冬']);
   assert.deepEqual(['Ｍ', 'M', '２３．５ｃｍ'].map((size) => tidyItem({ id: 1, size }).size), ['M', 'M', '23.5cm'], '同じサイズが、別のものとして並ばない');
+  const old = tidyItem({ id: 1, purchaseYear: '10年前', memo: '結婚式で着た' });
+  assert.deepEqual([old.purchaseYear, old.memo], ['', '結婚式で着た\n購入年：10年前'], '読めない購入年は、消さずにメモへ移す');
+  assert.deepEqual(tidyItem(old), old, '2 度そろえても、メモは増えない');
+  assert.equal(tidyItem({ id: 1, purchaseYear: '不明' }).memo, '');
   assert.deepEqual(tidyCoord({ id: 1, itemIds: ['a', 'a', 'b'], rating: 9 }).itemIds, ['a', 'b']);
   assert.equal(tidyCoord({ id: 1, itemIds: null, rating: '3' }).rating, 3);
 });
@@ -168,6 +172,7 @@ test('検索は、ふだんの言葉で見つかる', () => {
     ['黒', '黒パンツ,黒T'], ['黒い', '黒パンツ,黒T'], ['くろ', '黒パンツ,黒T'], ['黒ズボン', '黒パンツ'], ['ズボン', '黒パンツ,紺パンツ'], ['綿', '黒パンツ,白靴'],
     ['ユニクロ', '紺ニット'], ['ゆにく', '紺ニット'], ['ジーユー', '黒パンツ,黒T'], ['ノースフェイス', '紺パンツ'], ['ザ・ノース・フェイス', '紺パンツ'], ['North Face', '紺パンツ'], ['モンベル', 'パーカ'], ['montbell', 'パーカ'],
     ['くつ', '白靴'], ['白い靴', '白靴'], ['白スニーカー', '白靴'], ['パーカー', 'パーカ'], ['Ｔシャツ', '黒T'], ['黒 冬', '黒パンツ'], ['赤', ''], ['赤いニット', ''], ['の', items.map((i) => i.id).join()],
+    ['冬物', '紺ニット,黒パンツ'], ['冬服', '紺ニット,黒パンツ'], ['冬の服', '紺ニット,黒パンツ'], ['ふゆもの', '紺ニット,黒パンツ'], ['秋冬物', '紺ニット,黒パンツ'], ['黒いもの', '黒パンツ,黒T'], ['黒い服', '黒パンツ,黒T'], ['黒服', '黒パンツ,黒T'], ['ジーユーの黒い服', '黒パンツ,黒T'], ['半袖', '黒T'], ['服', items.map((i) => i.id).join()], ['着物', ''],
   ]) assert.equal(hit(word), want, `「${word}」`);
 });
 
@@ -189,7 +194,7 @@ test('絞り込みと並べ替え', () => {
   assert.equal(order('old'), 'cba');
   assert.equal(order('price_high'), 'acb', '値段の無い服は後ろ');
   assert.equal(order('price_low'), 'cab', '値段の無い服は後ろ');
-  assert.equal(order('worn_long_ago'), 'cba', '1 度も着ていない服が先');
+  assert.equal(order('worn_long_ago'), 'cba', '1 度も着ていない服は、登録した日から数える');
   assert.equal(order('worn_recent'), 'abc');
   assert.equal(order('wears_many'), 'bac');
   assert.equal(order('cpw_low'), 'abc');
@@ -211,6 +216,10 @@ test('季節でしぼるとき、1 年中着る服をのぞける', () => {
   assert.equal(ids({ season: '冬' }), 'coat,jeans');
   assert.equal(ids({ season: '冬', onlySeason: true }), 'coat');
   assert.equal(ids({ onlySeason: true }), 'coat,jeans,tee,bag', '季節を選んでいないときは、何もしない');
+  // 春の衣がえで冬の服をしまうときは、いまも着ている「春・秋・冬」の服も残す
+  const spring = [...items, item('hoodie', { seasons: ['春', '秋', '冬'] })];
+  assert.equal(filterItems(spring, { season: '冬', onlySeason: true }, new Map(), '2027-04-10').map((i) => i.id).join(), 'coat');
+  assert.equal(filterItems(spring, { season: '冬', onlySeason: true }, new Map(), TODAY).map((i) => i.id).join(), 'coat,hoodie');
   assert.equal(countFilters({ ...EMPTY_QUERY, season: '冬', onlySeason: true }), 1, '季節の条件の一部なので、別には数えない');
 });
 

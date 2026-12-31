@@ -101,7 +101,7 @@ export function PhotoEditor({ src, onDone, onClose }) {
     <Dialog open={Boolean(src)} onClose={onClose} sheet title="写真を切り抜く" footer={(
       <div className="flex gap-3">
         <Button className="flex-1" onClick={onClose}>キャンセル</Button>
-        <Button kind="main" className="flex-1" disabled={!s} onClick={finish}>この形にする</Button>
+        <Button kind="main" className="flex-1" disabled={!s} data-save onClick={finish}>この形にする</Button>
       </div>
     )}>
       {error && <p role="alert" className="text-sm text-red-700 py-10 text-center">{error}</p>}

@@ -18,8 +18,6 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 
 const KEY = 'closet';
 export const HOME = { tab: 'closet', view: 'main' };
-// 触らないうちに足した履歴を、「戻る」で飛ばすブラウザ（Safari と、iPhone・iPad の中のブラウザすべて）。
-const SKIPS = /^Apple/.test(navigator.vendor);
 const isHome = (r) => r.tab === HOME.tab && r.view === 'main';
 
 const Nav = createContext(null);
@@ -55,7 +53,8 @@ export function NavProvider({ first, children }) {
     };
     const show = (r, i, replace, home) => {
       memory.current.delete(i);
-      put({ i, layer: 0, home: isHome(r) ? i : home === i ? -1 : home, route: r }, replace);
+      // 「服を選ぶ窓も開く」は、いま 1 度だけの指示。履歴に残すと、読みこみ直したときや、しばらくして戻ったときに、ひとりでに開く。
+      put({ i, layer: 0, home: isHome(r) ? i : home === i ? -1 : home, route: { ...r, pick: undefined } }, replace);
       setRoute(r);
     };
     /** 履歴を n 件戻してから then を行う。戻る途中の画面は見せない。 */
@@ -110,17 +109,13 @@ export function NavProvider({ first, children }) {
     };
 
     /**
-     * 開いている重なりの数まで、履歴を足す。
-     * ⚠️ 人が触った直後に足すこと。Safari の「戻る」は、触らないうちに足された履歴を、その前の画面ごと飛ばす。
-     *    写真を選んでいる間に 10 秒たつと、届いたときに足した見はりが飛ばされ、書きかけのまま画面が閉じていた。
+     * 重なりを 1 つ足す。返り値は、閉じたときに呼ぶ関数。
+     * layer … { close: 閉じる, ask: 画面を離れてよいか聞く（見はりだけ）, bare: 履歴を足さない（見はりの窓だけ） }
      */
-    const deepen = () => {
-      while (at.current.layer < layers.current.length) { const now = at.current; put({ ...now, i: now.i + 1, layer: now.layer + 1 }, false); }
-    };
-    /** 重なりを 1 つ足す。返り値は、閉じたときに呼ぶ関数。 */
     const addLayer = (layer) => {
       layers.current = [...layers.current, layer];
-      if (!SKIPS || navigator.userActivation?.isActive !== false) deepen();   // のこりは、次に触ったときに足す（下の onTouch）
+      const now = at.current;
+      if (!layer.bare && now.layer < layers.current.length) put({ ...now, i: now.i + 1, layer: now.layer + 1 }, false);
       return () => { layers.current = layers.current.filter((l) => l !== layer); };
     };
 
@@ -132,8 +127,17 @@ export function NavProvider({ first, children }) {
       moving.current = 0;
       const then = after.current;
       if (then) { after.current = null; then(); return; }
-      if (next.i - next.layer !== now.i - now.layer) {
-        layers.current = [];
+      const moved = next.i - next.layer !== now.i - now.layer;
+      const top = layers.current[layers.current.length - 1];
+      // 重なりが開いたまま、画面ごと動いた。元の画面へ返して、いちばん上の重なりだけを閉じる。
+      // Safari の「戻る」は、人が触らないうちに足した履歴（写真を 10 秒以上選んでいる間など）を、その画面ごと飛ばす。
+      // 見はりの窓は「戻る」で出るので、履歴を持たない。どちらも、そのままにすると書きかけの入力がだまって消える。
+      if (top && (moved || top.bare)) {
+        after.current = () => { layers.current = layers.current.filter((l) => l !== top); top.close(); };
+        history.go(now.i - next.i);
+        return;
+      }
+      if (moved) {
         if (next.i > now.i) memory.current.delete(next.i - next.layer);
         setRoute(next.route);
         return;
@@ -151,7 +155,7 @@ export function NavProvider({ first, children }) {
         history.go(open.length - next.layer);
       }
     };
-    return { go, back, setTab, addLayer, deepen, onPop, here };
+    return { go, back, setTab, addLayer, onPop, here };
   }, []);
 
   useEffect(() => {
@@ -173,15 +177,10 @@ export function NavProvider({ first, children }) {
     target?.focus({ preventScroll: true });
   }, [route, nav]);
   useEffect(() => {
-    // 画面のボタンが動くより先に、足りない履歴を足しておく。
-    const onTouch = (e) => {
-      nav.deepen();
-      if (e.type === 'click') tapped.current = e.target.closest?.('[data-nav]')?.dataset.nav || '';
-    };
-    window.addEventListener('click', onTouch, true);
-    window.addEventListener('keydown', onTouch, true);
-    return () => { window.removeEventListener('click', onTouch, true); window.removeEventListener('keydown', onTouch, true); };
-  }, [nav]);
+    const note = (e) => { tapped.current = e.target.closest?.('[data-nav]')?.dataset.nav || ''; };
+    window.addEventListener('click', note, true);
+    return () => window.removeEventListener('click', note, true);
+  }, []);
   // はじめて開いたときも、中身から始める。Tab を 5 回押さなくても、一覧へ行ける。
   useEffect(() => { if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true }); }, []);
 
@@ -201,10 +200,13 @@ export const useKept = (name, initial) => {
   return [value, setValue];
 };
 
-/** 重ねて出すもの（確認の窓・大きい写真など）を、端末の「戻る」で閉じられるようにする。 */
-export const useBackToClose = (open, onClose) => {
+/**
+ * 重ねて出すもの（確認の窓・大きい写真など）を、端末の「戻る」で閉じられるようにする。
+ * bare … 履歴を足さない。端末の「戻る」をきっかけに出す窓のとき
+ */
+export const useBackToClose = (open, onClose, bare = false) => {
   const { addLayer } = useNav();
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => (open ? addLayer({ close: () => close.current() }) : undefined), [open, addLayer]);
+  useEffect(() => (open ? addLayer({ close: () => close.current(), bare }) : undefined), [open, bare, addLayer]);
 };

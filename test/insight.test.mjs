@@ -37,7 +37,7 @@ test('しばらく着ていない服は、一覧のしぼりこみと同じ数�
   const wears = wearStats(logs, items, TODAY);
   const active = items.filter((i) => !i.disposedAt);
   const { idle, long } = unworn(active, logs, wears, TODAY);
-  assert.equal(names(idle), 'eb', '着た記録の無い服が先。夏の服と、登録したばかりの服は入らない');
+  assert.equal(names(idle), 'be', '長く着ていない順（1 度も着ていない服は、登録した日から数える）。夏の服と、登録したばかりの服は入らない');
   assert.deepEqual(new Set(idle), new Set(filterItems(active, { idle: true }, wears, TODAY)));
   assert.equal(names(long), 'cb', '夏の服でも、1 年着ていなければ入る。300 日前に着た d は入らない');
   assert.deepEqual(unworn(active, logs.slice(0, 5), wears, TODAY), { idle: null, long: null });
@@ -97,7 +97,7 @@ test('使った金額は、手放した服も入れる。内わけを足すと�
 
 test('きょうの一言は、記録から言えることだけにする', () => {
   const line = (items, logs, more) => { const c = closet(items, logs, more); const { idle } = unworn(c.active, logs, c.wears, TODAY); return headline({ ...c, logs, idle, costs: byCost(c.active, c.wears) }); };
-  const plan = { tab: 'calendar', view: 'main', date: TODAY, pick: true };
+  const plan = { tab: 'calendar', view: 'main', pick: true };
   assert.deepEqual(line([item('a')], []).route, plan);
   assert.match(line([item('a')], []).text, /記録すると/);
   assert.match(line([item('a')], [log('a', '2026-12-24')]).text, /1日前|7日前で止まっています/);

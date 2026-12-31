@@ -157,7 +157,7 @@ export function NotYet({ list, button }) {
       <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3 text-sm">
         {list.map(([name, how]) => <div key={name}><dt className="font-bold text-gray-900">{name}</dt><dd className="text-gray-700 leading-relaxed">{how}</dd></div>)}
       </dl>
-      {button && <Button kind="tint" data-nav="record" onClick={() => go({ tab: 'calendar', view: 'main', ...(!done && { date: today, pick: true }) })} className="mt-4 max-sm:w-full">{done ? 'ほかの日の分も記録する' : 'きょう着た服を記録する'}</Button>}
+      {button && <Button kind="tint" data-nav="record" onClick={() => go({ tab: 'calendar', view: 'main', ...(!done && { pick: true }) })} className="mt-4 max-sm:w-full">{done ? 'ほかの日の分も記録する' : 'きょう着た服を記録する'}</Button>}
     </Card>
   );
 }

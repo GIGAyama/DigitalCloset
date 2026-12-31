@@ -17,8 +17,6 @@
      text-5xl のような固定サイズは 320px の端末ではみ出す。
      px にすると、ブラウザの「文字の大きさ」を変えても大きくならないので、rem で書く。 */
   --fs-body:  clamp(.9375rem, 1.6vw + .625rem, 1.0625rem);
-  --fs-lead:  clamp(1.0625rem, 2.2vw + .6875rem, 1.375rem);
-  --fs-title: clamp(1.25rem, 3.2vw + .75rem, 1.875rem);
 
   /* 配色は固定する。個人の持ち物の写真を見るアプリなので、
      端末側のダークモードで色が反転すると服の色が正しく見えない。 */
@@ -43,6 +41,8 @@ body {
   /* 日本語を、ことばの途中で折り返さない（Chrome・Chromebook・Android）。長い英数字だけは、途中でも折り返す。 */
   word-break: auto-phrase;
   overflow-wrap: break-word;
+  /* 「ー」や小さい「っ」で、行を始めない。 */
+  line-break: strict;
 }
 /* 書いている間に、行の切れ目が動かないように。 */
 textarea { word-break: normal; }
@@ -89,6 +89,7 @@ textarea { word-break: normal; }
 :root { --bar: 16px; }
 :root[data-bar="nav"] { --bar: 72px; }
 :root[data-bar="form"] { --bar: 88px; }
+:root[data-bar="form"]:not(:has(.action-bar)) { --bar: 16px; }
 :root[data-bar="chat"] { --bar: 150px; }
 @media (min-width: 640px) { :root[data-bar="nav"] { --bar: 20px; } }
 .toast-area { bottom: calc(var(--bar) + var(--safe-b)); }
@@ -251,18 +252,6 @@ label.tap-44-label {
   from { transform: translateY(1rem); }
   to { transform: translateY(0); }
 }
-@keyframes slide-in-from-right-4 {
-  from { transform: translateX(1rem); }
-  to { transform: translateX(0); }
-}
-@keyframes slide-in-from-top-2 {
-  from { transform: translateY(-0.5rem); }
-  to { transform: translateY(0); }
-}
-@keyframes slide-in-from-top-5 {
-  from { transform: translateY(-1.25rem); }
-  to { transform: translateY(0); }
-}
 @keyframes zoom-in-95 {
   from { transform: scale(0.95); }
   to { transform: scale(1); }
@@ -277,7 +266,4 @@ label.tap-44-label {
 }
 .fade-in { animation-name: fade-in; }
 .slide-in-from-bottom-4 { animation-name: slide-in-from-bottom-4, fade-in; }
-.slide-in-from-right-4 { animation-name: slide-in-from-right-4, fade-in; }
-.slide-in-from-top-2 { animation-name: slide-in-from-top-2, fade-in; }
-.slide-in-from-top-5 { animation-name: slide-in-from-top-5, fade-in; }
 .zoom-in-95 { animation-name: zoom-in-95, fade-in; }

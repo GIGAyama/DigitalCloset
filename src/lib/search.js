@@ -22,13 +22,26 @@ const BRANDS = {
 // 左の言葉で探したら、右の言葉でも探す。
 const WORDS = {
   むじ: '無印|MUJI', セーター: 'ニット', ニット: 'セーター', ズボン: 'パンツ|スラックス|ジーンズ|チノ', ジーパン: 'ジーンズ|デニム', ジーンズ: 'デニム|ジーパン', デニム: 'ジーンズ|ジーパン',
-  トレーナー: 'スウェット', スウェット: 'トレーナー', ワイシャツ: 'シャツ', ジャンパー: 'ジャケット|ブルゾン', 上着: 'アウター', うわぎ: 'アウター', くつ: '靴', 運動靴: 'スニーカー', ぼうし: '帽子', かばん: 'バッグ|リュック', 鞄: 'バッグ|リュック',
+  半袖: 'Tシャツ|ポロシャツ', はんそで: '半袖|Tシャツ|ポロシャツ', トレーナー: 'スウェット', スウェット: 'トレーナー', ワイシャツ: 'シャツ', ジャンパー: 'ジャケット|ブルゾン', 上着: 'アウター', うわぎ: 'アウター', くつ: '靴', 運動靴: 'スニーカー', ぼうし: '帽子', かばん: 'バッグ|リュック', 鞄: 'バッグ|リュック',
   コットン: '綿', 綿: 'コットン', リネン: '麻', 麻: 'リネン', レザー: '革', 革: 'レザー', ウール: '毛', はる: '春', なつ: '夏', あき: '秋', ふゆ: '冬',
   くろ: 'ブラック', しろ: 'ホワイト', はいいろ: 'グレー', こん: 'ネイビー', あお: 'ブルー', みずいろ: '水色', あか: 'レッド', みどり: 'グリーン', きいろ: 'イエロー', ちゃいろ: 'ブラウン', むらさき: 'パープル',
 };
 const ALSO = [...Object.entries(BRANDS), ...Object.entries(BRANDS).map(([kana, name]) => [name, kana]), ...Object.entries(WORDS)].map(([from, to]) => [plain(from), to.split('|').map(plain)]);
 // 打っている途中（「ゆにく」）でも見つかるように、はじめが合えばよいことにする。
 const alsoOf = (w) => ALSO.filter(([from]) => (w.length < 2 ? from === w : from.startsWith(w))).flatMap(([, to]) => to);
+
+/**
+ * 「冬物」を「冬」に、「黒い服」を「黒い」に、「2024年」を「2024」にする。
+ * 「物」や「服」は、どの服にも当てはまる。さがす言葉に入れると、名前に「服」と書いた服しか見つからない。
+ * 「着物」「制服」のように、それで 1 つの言葉になっているものは、そのまま探す。
+ */
+const ANY = /^(.*?)(?:服|物|もの|やつ|用)$/;
+const trim = (w) => {
+  const front = w.match(ANY)?.[1] ?? w;
+  const [color, left] = splitColor(katakana(front));
+  const known = !front || /^(?:[春夏秋冬]+|はる|なつ|あき|ふゆ)$/.test(front) || (color && !left.replace(/^[色イ]+/, ''));
+  return (known ? front : w).replace(/^((?:19|20)\d\d)年(?:もの|物)?$/, '$1');
+};
 
 /** 1 つの言葉を、打ったまま・言いかえ・色と残り に分けておく。1 着ごとに分けなおすと重い。 */
 const readWord = (given) => {
@@ -51,6 +64,6 @@ const hit = (item, { word, also, color, rest }) => textOf(item).includes(word) |
 
 /** 検索の言葉から、「この服は合うか」を答える関数を作る。空白か「の」で区切った言葉に、ぜんぶ合うものだけを選ぶ。 */
 export const finder = (query) => {
-  const words = fold(query).replace(/([^\s・])の(?=[^\sー])/g, '$1 ').split(/\s+/).map(plain).filter(Boolean).map(readWord);
+  const words = fold(query).replace(/([^\s・])の(?=[^\sー])/g, '$1 ').split(/\s+/).map((w) => plain(trim(w))).filter(Boolean).map(readWord);
   return (item) => words.every((w) => hit(item, w));
 };

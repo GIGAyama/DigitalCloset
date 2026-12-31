@@ -177,9 +177,10 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
 }
 
 /** 選べる服の 1 マス。selected なら印を付ける。色だけに頼らず、印の形でも分かるようにする。 */
-export function ItemTile({ item, selected = false, note, disabled, onClick, className }) {
+export function ItemTile({ item, selected = false, note, disabled, onClick, className, tabIndex }) {
   return (
-    <button type="button" aria-pressed={selected} disabled={disabled} onClick={onClick} className={cx('relative self-start text-left rounded-2xl transition active:scale-95 disabled:active:scale-100', className)}>
+    // disabled にしない。矢印のキーで通れなくなり、「記録ずみ」なのも読み上げで分からない。
+    <button type="button" aria-pressed={selected} aria-disabled={disabled || undefined} tabIndex={tabIndex} onClick={disabled ? undefined : onClick} className={cx('relative self-start text-left rounded-2xl transition active:scale-95 aria-disabled:active:scale-100', className)}>
       <span className={cx('block relative rounded-2xl overflow-hidden border-2', selected ? 'border-blue-700 ring-2 ring-blue-200' : 'border-transparent')}>
         <Photo src={item.imageUrl} className={cx('aspect-square w-full', disabled && 'opacity-50')} />
         {selected && <span className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center shadow"><Check size={18} strokeWidth={3} aria-hidden="true" /></span>}
@@ -209,7 +210,7 @@ export function Dialog({ open, onClose, title, children, wide = false, sheet = f
   const close = useRef(onClose);
   close.current = onClose;
   const outside = useRef(false);
-  useBackToClose(open && history, onClose);
+  useBackToClose(open, onClose, !history);
 
   // フォーカスを閉じこめる。Esc も Tab も効かないと、キーボードだけの人が出られなくなる。
   useEffect(() => {
@@ -221,8 +222,10 @@ export function Dialog({ open, onClose, title, children, wide = false, sheet = f
       const all = document.querySelectorAll('[aria-modal="true"]');
       if (all[all.length - 1] !== panel.current || e.isComposing) return;
       if (e.key === 'Escape') { e.preventDefault(); close.current?.(); return; }
+      // 画面の「保存する」と同じように、窓の「記録する」なども、一覧の終わりまで行かずに押せるようにする。
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); panel.current.querySelector('[data-save]')?.click(); return; }
       if (e.key !== 'Tab') return;
-      const inside = [...panel.current.querySelectorAll(FOCUSABLE)];
+      const inside = [...panel.current.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
       if (!inside.length) return;
       // 窓の中でしたことの「元に戻す」は、窓の外（知らせの帯）に出る。窓の終わりの次に、そこへも行けるようにする。
       const list = [...inside, ...document.querySelectorAll('.toast-area button')];

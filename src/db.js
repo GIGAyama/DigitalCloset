@@ -83,7 +83,8 @@ const run = async (base, stores, mode, work, again = true) => {
   return new Promise((resolve, reject) => {
     const result = work(tx);
     tx.oncomplete = () => resolve(result());
-    tx.onerror = () => reject(tx.error);
+    // Safari は、1 件の失敗を先に知らせる。そのとき取引のほうの error は、まだ空のまま。
+    tx.onerror = (e) => reject(e.target.error || tx.error);
     tx.onabort = () => reject(tx.error || new Error('保存が途中で止まりました'));
   });
 };

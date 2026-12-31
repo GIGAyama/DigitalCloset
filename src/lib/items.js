@@ -27,12 +27,14 @@ const count = (s) => {
 /**
  * 値段の文字を、円の数にする。読めないときは null（0 円にはしない）。
  * 「¥3,990」「３９９０円」「1万2000」「1.5万円」「4,980（税込5,478）」のような書き方を読む。
- * 数がいくつもあるときは税込みのほう、それも無ければ最初のものを使う。
+ * 数がいくつもあるときは税込みのほう、それも無ければ最初のものを使う。「20%OFF」「2点」の数は、値段とみなさない。
  */
 export const toPrice = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
-  const s = text(v).normalize('NFKC').replace(/(\d)[,\s](?=\d)/g, '$1').replace(/(\d)\s+(?=[万千円])/g, '$1');
-  const found = [...s.matchAll(/\d[\d.万千]*/g)].map((m) => ({ n: count(m[0]), before: s.slice(0, m.index), after: s.slice(m.index + m[0].length) })).filter((x) => x.n !== null);
+  const s = text(v).normalize('NFKC').replace(/(\d),(?=\d)/g, '$1').replace(/(\d)\s+(?=[万千円])/g, '$1')
+    // 「12 800」のように、3 けたごとに空けた数だけをつなぐ。「3990 2点」までつなぐと、39,902 円になる。
+    .replace(/\d+(?:\s\d{3}(?!\d))+/g, (m) => (/^\d{1,3}\s/.test(m) ? m.replace(/\s/g, '') : m));
+  const found = [...s.matchAll(/\d[\d.万千]*/g)].map((m) => ({ n: count(m[0]), before: s.slice(0, m.index), after: s.slice(m.index + m[0].length) })).filter((x) => x.n !== null && !/^\s*[%点個着枚]/.test(x.after));
   const taxed = found.find((x) => /税込(?:み|価格)?[^\d]{0,3}$/.test(x.before)) || found.find((x) => /^\s*円?\s*[（(]?税込/.test(x.after));
   return (taxed || found[0])?.n ?? null;
 };
@@ -108,6 +110,9 @@ export const tidyItem = (raw) => {
   item.seasons = SEASONS.filter((s) => (Array.isArray(raw.seasons) || typeof raw.seasons === 'string') && raw.seasons.includes(s));
   item.createdAt = Number(raw.createdAt) || 0;
   item.purchaseYear = toYear(raw.purchaseYear, item.createdAt || undefined);
+  // 前の版の購入年には「10年前」のような文字も書けた。読めないものは、消えてしまわないように、メモへ移す。
+  const said = text(raw.purchaseYear).trim();
+  if (said && !item.purchaseYear && !/^(不明|なし|未定|わから|分から|[-ー?？]+$)/.test(said)) item.memo = [item.memo, `購入年：${said}`].filter(Boolean).join('\n');
   item.disposedAt = Number(raw.disposedAt) || null;
   item.favorite = Boolean(raw.favorite);
   // 登録する前に着た、だいたいの回数。何年も着てきた服の「1回あたり」が、高く出すぎないように。
@@ -178,23 +183,26 @@ export const isAtHand = (item) => !item.disposedAt && !item.place;
 export const ALL = 'すべて';
 /** カテゴリや色などが空の服を選ぶときの値。 */
 export const NONE = '（なし）';
-// onlySeason … 季節でしぼるとき、1 年中着る服をのぞく
+// onlySeason … 季節でしぼるとき、いまも着る服をのぞく（isForSeason の only）
 export const EMPTY_QUERY = { text: '', category: ALL, color: ALL, season: ALL, onlySeason: false, year: ALL, brand: ALL, place: ALL, favorite: false, idle: false, sort: 'new' };
 
-/**
- * その季節の服か。only … 1 年中着る服をのぞく。
- * ジーンズやシャツは 4 つの季節ぜんぶに入るので、「冬」だけでしぼると、衣がえでしまう服よりも、しまわない服のほうが多く残る。
- */
-export const isForSeason = (item, season, only = false) => item.seasons.includes(season) && !(only && isAllYear(item));
 export const isAllYear = (item) => item.seasons.length === SEASONS.length;
+/**
+ * 衣がえで、しまわずに残す服か。いまの季節（now）でしぼっているときは 1 年中着る服、ほかの季節なら、いまの季節にも着る服。
+ * 春に「冬」の服をしまうとき、のぞくのが 1 年中着る服だけだと、いま着ている「春・秋・冬」の服までしまってしまう。
+ */
+const stays = (item, season, now) => (season === now ? isAllYear(item) : item.seasons.includes(now));
+/** その季節の服か。only … 衣がえで残す服をのぞく。 */
+export const isForSeason = (item, season, only = false, now = seasonNow()) => item.seasons.includes(season) && !(only && stays(item, season, now));
 
 export const filterItems = (items, query, wears, today = ymd()) => {
   const q = { ...EMPTY_QUERY, ...query };
   const found = finder(q.text);
+  const now = seasonNow(fromYmd(today));
   const same = (want, value) => want === ALL || want === (value || NONE);
   return items.filter((i) => found(i)
     && same(q.category, i.category) && same(q.color, i.color) && same(q.year, i.purchaseYear) && same(q.brand, i.brand) && same(q.place, i.place)
-    && (q.season === ALL || (q.season === NONE ? !i.seasons.length : isForSeason(i, q.season, q.onlySeason)))
+    && (q.season === ALL || (q.season === NONE ? !i.seasons.length : isForSeason(i, q.season, q.onlySeason, now)))
     && (!q.favorite || i.favorite) && (!q.idle || isIdle(i, wears, today)));
 };
 
@@ -223,7 +231,8 @@ export const sortItems = (items, sort, wears, today = ymd()) => {
   };
   const rule = {
     new: by((i) => i.createdAt, -1), old: by((i) => i.createdAt, 1),
-    worn_long_ago: by(last, 1), worn_recent: by((i) => last(i) || null, -1),
+    // 1 度も着ていない服は、登録した日から数える（daysUnworn と同じ）。きのう登録した服が、いちばん上に来ないように。
+    worn_long_ago: by((i) => last(i) || ymd(new Date(i.createdAt)), 1), worn_recent: by((i) => last(i) || null, -1),
     often: by((i) => (wears.get(i.id)?.dates || []).filter((d) => d > since).length, -1),
     wears_many: by(count, -1), wears_few: by(count, 1),
     cpw_low: by((i) => costPerWear(i, wears), 1), price_high: by((i) => i.price, -1), price_low: by((i) => i.price, 1),

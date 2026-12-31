@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { deliver } from './inbox.js';
+import { typing } from './shortcuts.js';
 
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 
@@ -16,7 +17,8 @@ export const usePhotoDrop = (onNew) => {
     const send = (files) => { if (files.length && !deliver(files)) open.current(); };
     const onPaste = (e) => {
       const files = [...(e.clipboardData?.files || [])];
-      if (!files.length) return;   // 文字の貼りつけは、いつもどおり
+      // 文字の貼りつけは、いつもどおり。表計算ソフトのセルは、文字といっしょに、その写真も入っている。
+      if (!files.length || (typing(e.target) && e.clipboardData.types.includes('text/plain'))) return;
       e.preventDefault();
       send(files);
     };

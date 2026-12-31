@@ -35,7 +35,13 @@ const loadOption = ({ key, first }) => {
   } catch { /* はじめの候補を使う */ }
   return first;
 };
-const storeOption = (kind, list) => { try { localStorage.setItem(OPTIONS[kind].key, JSON.stringify(list)); return true; } catch { return false; } };
+/** この端末で、候補を 1 度も変えていないか。 */
+const isFirst = (kind) => { try { return localStorage.getItem(OPTIONS[kind].key) === null; } catch { return true; } };
+/** 候補をしまう。null を渡すと、はじめの候補に戻る。 */
+const storeOption = (kind, list) => {
+  const { key } = OPTIONS[kind];
+  try { if (list) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key); return true; } catch { return false; }
+};
 
 const EMPTY = { items: [], wearLogs: [], coords: [], notes: [], wishes: [], gone: [] };
 
@@ -186,7 +192,8 @@ export function ClosetProvider({ children }) {
       try { old = await readPhotos(itemId); } catch (err) { showToast(explainError(err), 'error'); return false; }
       const gone = old.filter((p) => !list.some((x) => x.id === p.id)).map((p) => p.id);
       const put = list.map((p, k) => ({ id: p.id || newId(), itemId, imageUrl: p.imageUrl, createdAt: at + k }));
-      return commit([...gone.map((id) => [PHOTOS, 'delete', id]), ...put.map((p) => [PHOTOS, 'put', p])], (d) => d);
+      const marks = mark(gone);
+      return commit([...gone.map((id) => [PHOTOS, 'delete', id]), ...put.map((p) => [PHOTOS, 'put', p]), ...addMarks(marks)], (d) => ({ ...d, gone: withMarks(d, marks) }));
     };
 
     /**
@@ -291,14 +298,21 @@ export function ClosetProvider({ children }) {
       const marks = now.current.gone.filter((g) => ids.has(g.id)).map((g) => g.id);
       const undo = await commit([...stores.flatMap(([store, list]) => list.map((x) => [store, 'put', x])), ...dropMarks(marks)], (d) => d);
       if (!undo) return false;
-      const before = opts.current;
-      for (const [kind, list] of [['categories', categories], ['colors', colors]]) {
-        if (list.length) storeOption(kind, [...new Set([...before[kind], ...list])]);
+      // この端末で候補を 1 度も変えていなければ、ファイルの並びをそのまま使う。はじめの候補の後ろに足すと、
+      // 新しい端末へ移したときに、並べかえた順番が変わり、消した候補も戻ってしまう。
+      const lists = [['categories', categories], ['colors', colors]].filter(([, list]) => list.length)
+        .map(([kind, list]) => ({ kind, list, was: opts.current[kind], first: isFirst(kind) }));
+      for (const { kind, list, was, first } of lists) {
+        const used = (name) => now.current.items.some((i) => i[OPTIONS[kind].field] === name);
+        storeOption(kind, [...new Set(first ? [...list, ...was.filter(used)] : [...was, ...list])]);
       }
       await reload();
       // 元に戻すのは、ファイルから入った候補だけ。読みこんだあとに自分で足したものは残す。
       return async () => {
-        for (const [kind, list] of [['categories', categories], ['colors', colors]]) storeOption(kind, opts.current[kind].filter((x) => before[kind].includes(x) || !list.includes(x)));
+        for (const { kind, list, was, first } of lists) {
+          const mine = opts.current[kind].filter((x) => !was.includes(x) && !list.includes(x));
+          storeOption(kind, !first ? opts.current[kind].filter((x) => was.includes(x) || !list.includes(x)) : mine.length ? [...was, ...mine] : null);
+        }
         return undo();
       };
     };

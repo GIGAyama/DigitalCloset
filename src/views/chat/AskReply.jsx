@@ -28,7 +28,7 @@ function Items({ group, nav }) {
           <li key={i.id}>
             <button type="button" data-nav={`${nav}-${i.id}`} onClick={() => go({ view: 'detail', id: i.id })} className="block w-full text-left rounded-2xl transition active:scale-95">
               <Photo src={i.imageUrl} className={cx('aspect-square w-full rounded-2xl border border-gray-200', i.disposedAt && 'opacity-50 grayscale')} />
-              <span className="block mt-1 text-xs text-gray-700 leading-snug line-clamp-3">{i.disposedAt ? '手放した服：' : ''}{i.name}</span>
+              <span className="mt-1 text-xs text-gray-700 leading-snug line-clamp-3">{i.disposedAt ? '手放した服：' : ''}{i.name}</span>
               {group.notes?.[i.id] && <span className="block text-xs font-bold text-gray-900">{group.notes[i.id]}</span>}
             </button>
           </li>

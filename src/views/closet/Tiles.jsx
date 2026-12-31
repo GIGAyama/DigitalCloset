@@ -1,7 +1,8 @@
 import React, { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Heart, Sparkles } from 'lucide-react';
-import { moveTo, phrases } from '../../lib/shelf.js';
+import { phrases } from '../../lib/shelf.js';
 import { Photo, cx } from '../../ui/index.jsx';
+import { moveInGrid } from '../../ui/shortcuts.js';
 
 const TODO = { read: '読みとり待ち', check: '確かめ待ち' };
 // 写真のどんな色にも負けないよう、青い線の内側に白い線を添える。線は写真の上に描く（外に出すと、角で切れる）。
@@ -11,7 +12,7 @@ const round = 'w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify
 function Name({ text, small }) {
   const parts = phrases(text);
   return (
-    <span className={cx('block font-bold text-gray-900 leading-snug break-words [line-break:strict] [text-wrap:balance]', small ? 'text-xs' : 'text-sm', parts ? '[word-break:keep-all]' : '[word-break:normal]', text.length > 24 && 'line-clamp-3')}>
+    <span className={cx('font-bold text-gray-900 leading-snug break-words [text-wrap:balance]', small ? 'text-xs' : 'text-sm', parts ? '[word-break:keep-all]' : '[word-break:normal]', text.length > 24 ? 'line-clamp-3' : 'block')}>
       {parts ? parts.map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>) : text}
     </span>
   );
@@ -110,18 +111,8 @@ export const Tiles = React.forwardRef(function Tiles({ list, noteOf, small, fres
     if (inside.current >= 0 && document.activeElement === document.body) tile(Math.min(inside.current, list.length - 1))?.focus({ preventScroll: true });
   }, [list]);
 
-  const onKeyDown = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const from = inside.current;
-    const cols = getComputedStyle(box.current).gridTemplateColumns.split(' ').length;
-    const to = moveTo(e.key, from, list.length, cols);
-    if (from < 0 || to === from) return;
-    e.preventDefault();
-    tile(to).focus({ preventScroll: true });
-    tile(to).scrollIntoView({ block: 'nearest' });   // focus にまかせると、貼りついた帯の下に隠れることがある
-  };
   return (
-    <ul ref={box} role="list" aria-label="服の一覧" className={small ? 'tile-grid-sm max-[279px]:!grid-cols-2' : 'tile-grid'} onKeyDown={onKeyDown} {...useHold(onHold)}
+    <ul ref={box} role="list" aria-label="服の一覧" className={small ? 'tile-grid-sm max-[279px]:!grid-cols-2' : 'tile-grid'} onKeyDown={(e) => moveInGrid(e, box.current)} {...useHold(onHold)}
       onFocus={(e) => { const li = e.target.closest('[data-id]'); inside.current = [...box.current.children].indexOf(li); setAt(li.dataset.id); }}
       onBlur={() => { inside.current = -1; }}>
       {list.map((item) => <Tile key={item.id} item={item} note={noteOf(item)} small={small} fresh={fresh.includes(item.id)} picked={picked ? picked.has(item.id) : undefined} reach={item.id === stop} on={on} />)}

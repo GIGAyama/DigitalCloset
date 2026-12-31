@@ -2,7 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { Check } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { ALL, NONE, countFilters, filterItems } from '../../lib/items.js';
-import { allYearCount, choiceText, choicesOf } from '../../lib/shelf.js';
+import { choiceText, choicesOf, stayCount, stayText } from '../../lib/shelf.js';
 import { Button, Chips, Dialog, Select, cx } from '../../ui/index.jsx';
 
 const NAMES = { category: 'カテゴリ', color: '色', season: '季節', place: '置き場所', year: '購入年', brand: 'ブランド' };
@@ -34,7 +34,7 @@ const Switch = ({ on, onChange, title, text }) => (
 export default function FilterSheet({ query, onChange, onClear, onClose }) {
   const { active, wears, today, categories, colors } = useCloset();
   const n = useMemo(() => filterItems(active, query, wears, today).length, [active, query, wears, today]);
-  const allYear = useMemo(() => allYearCount(active, query, wears, today), [active, query, wears, today]);
+  const stay = useMemo(() => stayCount(active, query, wears, today), [active, query, wears, today]);
   const groups = useMemo(() => {
     const order = { category: categories, color: colors };
     return Object.keys(NAMES).map((name) => {
@@ -47,7 +47,7 @@ export default function FilterSheet({ query, onChange, onClear, onClose }) {
   const [head, ...rest] = groups.filter(({ name, choices }) => choices.length > 2 || query[name] !== ALL);
   const group = ({ name, choices }) => (
     <Group key={name} name={name} choices={choices} value={query[name]} onChange={(value) => onChange({ [name]: value })}>
-      {name === 'season' && allYear > 0 && <div className="mt-3"><Switch on={query.onlySeason} onChange={(onlySeason) => onChange({ onlySeason })} title={`1年中着る服をのぞく（${allYear}着）`} text="衣がえで、しまう服を選ぶときに" /></div>}
+      {name === 'season' && stay > 0 && <div className="mt-3"><Switch on={query.onlySeason} onChange={(onlySeason) => onChange({ onlySeason })} title={`${stayText(query.season, today)}をのぞく（${stay}着）`} text="衣がえで、しまう服を選ぶときに" /></div>}
     </Group>
   );
   return (

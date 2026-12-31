@@ -46,7 +46,7 @@ export function WishForm({ wish, memory, onClose, onRemove }) {
       footer={(
         <div className="flex flex-wrap gap-3">
           {wish && <Button kind="dangerTint" icon={Trash2} onClick={() => { memory.delete(key); onRemove(); }}>消す</Button>}
-          <Button kind="main" type="submit" form="wish-form" busy={busy || photos.busy} className="flex-1">{wish ? '保存する' : '考え中に入れる'}</Button>
+          <Button kind="main" type="submit" form="wish-form" data-save busy={busy || photos.busy} className="flex-1">{wish ? '保存する' : '考え中に入れる'}</Button>
         </div>
       )}>
       {photos.inputs}

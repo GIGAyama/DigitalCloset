@@ -81,7 +81,7 @@ function Nothing({ query, onChange }) {
   const { active, disposed, wears, today } = useCloset();
   const { go } = useNav();
   const text = query.text.trim();
-  const list = conditions(query);
+  const list = conditions(query, today);
   // さがす言葉はそのままで、ほかの条件を外せば見つかるとき。
   const wider = text && list.length ? filterItems(active, { text }, wears, today).length : 0;
   const gone = text ? filterItems(disposed, { text }, wears, today).length : 0;
@@ -125,12 +125,12 @@ function Shelf() {
   const bar = useRef(null);
   const tall = useTall(bar, scroller);
 
-  // 季節を外したら「1年中着る服をのぞく」も外す。残すと、次に季節を選んだとき、知らないうちに服が減る。
+  // 季節を外したら、衣がえで残す服をのぞくのも外す。残すと、次に季節を選んだとき、知らないうちに服が減る。
   const change = useCallback((patch) => setQuery((q) => { const next = { ...q, ...patch }; return { ...next, onlySeason: next.onlySeason && bySeason(next) }; }), [setQuery]);
   const clear = () => change(cleared(query));
   // 帯で押してあるものは、そこで外せるので、札にしない。帯を横に送る画面では、右の端のものは隠れるので、札でも見せる。
   const onStrip = ['category', ...(query.season === seasonNow(fromYmd(today)) ? ['season'] : []), ...(roomy ? ['favorite', 'idle'] : [])];
-  const extra = conditions(query).filter(({ key }) => !onStrip.includes(key));
+  const extra = conditions(query, today).filter(({ key }) => !onStrip.includes(key));
   const narrowed = countFilters(shown) > 0 || Boolean(shown.text.trim());
 
   useTold(choosing ? selection.text : `${list.length}着${narrowed ? `（${active.length}着のうち）` : ''}`);
