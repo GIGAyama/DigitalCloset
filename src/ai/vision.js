@@ -49,11 +49,14 @@ const getWorker = () => {
   return worker;
 };
 
-const run = (pixels) => new Promise((resolve, reject) => {
+const MODELS = Object.fromEntries(['vision', 'textFind', 'textRead'].map((k) => [k, MODEL[k]]));
+
+const run = (pixels, job = {}) => new Promise((resolve, reject) => {
   clearTimeout(idle);
   const id = ++seq;
   waiting.set(id, { resolve, reject });
-  getWorker().postMessage({ id, pixels, model: { url: new URL(MODEL.file, document.baseURI).href, bytes: MODEL.bytes } }, [pixels.buffer]);
+  const models = Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, { url: new URL(m.file, document.baseURI).href, bytes: m.bytes }]));
+  getWorker().postMessage({ id, pixels, models, ...job }, [pixels.buffer]);
 }).finally(() => {
   clearTimeout(idle);
   // AI は 100MB ほどのメモリを使う。使い終わったら返さないと、
@@ -93,6 +96,48 @@ export const look = async (src, regions = [[0, 1]]) => {
   }
 };
 
+// --- 写真の文字 -------------------------------------------------------------
+const TEXT_WIDTH = 1080;
+const MAX_TILES = 4;
+
+/**
+ * 写真の文字を読む。src には縮める前の写真を渡す。
+ * 一覧用に縮めた写真では、商品ページの値段や組成の字がつぶれて読めない。
+ */
+export const readText = async (src) => {
+  const url = src instanceof Blob ? URL.createObjectURL(src) : src;
+  try {
+    const img = await decode(url);
+    const k = Math.min(1, TEXT_WIDTH / Math.min(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * k);
+    const h = Math.round(img.naturalHeight * k);
+    // 縦に長い画面写真は、分けて読む。1 度に縮めると字が小さくなりすぎる。
+    // 切れ目の行を落とさないよう、少し重ねる。
+    const tile = Math.min(h, Math.round(w * 2.4));
+    const step = tile - Math.round(w * 0.08);
+    const lines = [];
+    for (let n = 0, top = 0; n < MAX_TILES && (n === 0 || top + w * 0.08 < h); n++, top += step) {
+      report('写真の文字を読んでいます…');
+      const th = Math.min(tile, h - top);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = th;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, th);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, -top, w, h);
+      const found = await run(ctx.getImageData(0, 0, w, th).data, { kind: 'read', w, h: th });
+      for (const l of found) {
+        const moved = { ...l, y0: l.y0 + top, y1: l.y1 + top };
+        if (!lines.some((x) => Math.abs(x.y0 - moved.y0) < (l.y1 - l.y0) * 0.5 && Math.abs(x.x0 - l.x0) < (l.y1 - l.y0))) lines.push(moved);
+      }
+    }
+    return { w, h, lines };
+  } finally {
+    if (src instanceof Blob) URL.revokeObjectURL(url);
+    report('');
+  }
+};
+
 // --- 手持ちの服の控え -------------------------------------------------------
 // 服の本体とは別のデータベースに置く。消えても作り直せるもので、書き出しにも含めない。
 const openCache = () => new Promise((resolve, reject) => {
@@ -114,7 +159,7 @@ const cacheOp = async (mode, op) => {
   } finally { db.close(); }
 };
 // 写真か AI のどちらかが替わったら、見直す。
-const stamp = (item) => `${MODEL.sha256.slice(0, 8)}:${item.imageUrl.length}:${item.imageUrl.slice(-32)}`;
+const stamp = (item) => `${MODEL.vision.sha256.slice(0, 8)}:${item.imageUrl.length}:${item.imageUrl.slice(-32)}`;
 
 /** 手持ちの服を見る。1 度見たものは控えを使う。返り値は ID → 結果の Map。 */
 export const lookAtItems = async (items) => {

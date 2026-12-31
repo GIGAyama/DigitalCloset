@@ -1,6 +1,18 @@
 {
-  "//": "写真を見る AI の重み。中身を替えたら、ファイル名の 12 桁（sha256 の先頭）も必ず変える。端末は同じ名前のものを読み直さないため。作り方は docs/ai-model.md。",
-  "file": "ai/closet-vision-918a47326181.onnx",
-  "bytes": 30603930,
-  "sha256": "918a4732618124933f5516650bc2f668e52050b7f17fd7d7a4fccc7d37c2e086"
+  "//": "AI の重み。中身を替えたら、ファイル名の 12 桁（sha256 の先頭）も必ず変える。端末は同じ名前のものを読み直さないため。作り方は docs/ai-model.md。",
+  "vision": {
+    "file": "ai/closet-vision-918a47326181.onnx",
+    "bytes": 30603930,
+    "sha256": "918a4732618124933f5516650bc2f668e52050b7f17fd7d7a4fccc7d37c2e086"
+  },
+  "textFind": {
+    "file": "ai/text-find-5aad36245e46.onnx",
+    "bytes": 640126,
+    "sha256": "5aad36245e467f440dd9ebb018174b31671c906e91552f11b106af7248326ba3"
+  },
+  "textRead": {
+    "file": "ai/text-read-f28832017631.onnx",
+    "bytes": 5677243,
+    "sha256": "f28832017631b3c1fa99135b4c0e859408f17b542c8c802a88f25510ed57b9d1"
+  }
 }

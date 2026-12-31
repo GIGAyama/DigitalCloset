@@ -19,8 +19,8 @@ const APP_VERSION = 'dev'; /* __APP_VERSION__ */
 const CACHE_STATIC = CACHE_PREFIX + 'static-' + APP_VERSION;
 const CACHE_RUNTIME = CACHE_PREFIX + 'runtime-' + APP_VERSION;
 
-// AI の部品（約 45MB）だけは、アプリの版と切りはなして取っておく。
-// 版ごとに捨てると、アプリを少し直すたびに全員が 45MB を読み直すことになる。
+// AI の部品（約 50MB）だけは、アプリの版と切りはなして取っておく。
+// 版ごとに捨てると、アプリを少し直すたびに全員が 50MB を読み直すことになる。
 // 名前に中身の印が入っているので、替わったときは別の名前になる。
 const CACHE_AI = CACHE_PREFIX + 'ai';
 const AI_FILES = []; /* __AI_FILES__ */

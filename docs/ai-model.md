@@ -1,10 +1,12 @@
-# 写真を見る AI について
+# 端末の中で動く AI について
 
 ## 何を動かしているか
 
 | もの | 大きさ | 出どころ | ライセンス |
 |---|---|---|---|
 | `public/ai/closet-vision-*.onnx` | 30.6MB | [TinyCLIP](https://github.com/wkcn/TinyCLIP) ViT-40M/32（LAION-400M）の画像側だけを取り出し、4 ビットに縮めたもの | MIT |
+| `public/ai/text-find-*.onnx`・`text-read-*.onnx` | 0.6MB・5.7MB | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) の PP-OCRv6（文字を探す tiny・文字を読む small）の重みを 8 ビットに縮めたもの | Apache-2.0 |
+| `src/ai/characters.json` | 112KB | PP-OCRv6 が読める文字の一覧 | Apache-2.0 |
 | `ort-wasm-simd-threaded.wasm` | 14.8MB | [onnxruntime-web](https://github.com/microsoft/onnxruntime)（npm から。ビルドのときに `dist/ai/` へ入る） | MIT |
 | `src/ai/labels.json` | 50KB | TinyCLIP の言葉側で作った数値を、[clothing-dataset](https://github.com/alexeygrigorev/clothing-dataset) の写真で調整したもの | 写真は用途自由（商用も可） |
 
@@ -18,6 +20,18 @@
 - 4 ビットに縮めた影響：別の 372 枚・10 種類で、縮める前 95.7% → 縮めた後 95.4%
 - **色：70 枚を目で数えて、はっきり外れたのは 4〜5 枚**。暗い所で撮った白、水色とグレー、こげ茶と黒をまちがえやすい
 - 正解の写真が無く、測っていないもの：バッグ・小物・柄・素材・細かい種類（ニットと長袖カットソーの区別など）
+
+## 写真の文字を読む（商品ページ・品質表示）
+
+文字のある所を探す → 1 行ずつ読む（`src/ai/text.js`）→ ブランド・値段・組成・商品名に分ける（`src/ai/page.js`）。
+**書いてあることだけを使い、見つからないものは入れない。**
+
+- 確かめたもの（2026-12-31）：実物の商品ページ 1 枚と、作り物のページ 9 枚
+  （セール価格・おすすめ商品つき・黒い背景・英語の組成・縦長の画面・傾いた品質表示など）で、書いてある項目が正しく入った。
+  ふつうの服の写真 40 枚で、ブランドや値段を誤って入れたものは 0 枚
+- **枚数が少ないので、正答率とは言えない。**実物の品質表示（布のしわ・小さい字）では測っていない
+- tiny の「読む」モデルは、ひらがなとカタカナが入っていないので使えない
+- 組成は「綿 60%」の順か「60% cotton」の順かを先に決める。混ぜて読むと「毛 80% ナイロン 20%」を「ナイロン 80%」と取りちがえる
 
 ## なぜ LLM（Gemma など）ではないのか
 
@@ -45,5 +59,14 @@ venv/bin/python tools/ai-model/build.py fit    work TinyCLIP      # 正答率が
 3. `src/ai/model.json` の `file`・`bytes`・`sha256` を書き替える（`npm test` が突き合わせる）
 
 ⚠️ 部品の版が違うと、中の名前が変わってファイルの印（sha256）は一致しない。正答率で確かめること。
+
+文字を読む AI は、PyPI の `onnxocr` 4.0.0 に入っている `ppocrv6/tiny/det/det.onnx` と `ppocrv6/small/rec/rec.onnx` を縮めた。
+
+```bash
+venv/bin/python tools/ai-model/shrink.py det.onnx text-find.onnx
+venv/bin/python tools/ai-model/shrink.py rec.onnx text-read.onnx
+```
+
+文字の一覧（`src/ai/characters.json`）は、同じ所の `ppocrv6_dict.txt` を 1 行 1 文字の配列にしたもの。モデルと必ず組で替える。
 
 種類を増やすときは `tools/ai-model/labels.py` と `src/ai/catalog.js` の両方に足す（片方だけだと `npm test` が落ちる）。

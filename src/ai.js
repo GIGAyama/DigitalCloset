@@ -4,9 +4,11 @@
  * すべてこの端末の中で動く。写真も質問も外へ送らないので、
  * キーも登録もいらず、回数の上限も料金もない。
  *   写真を見る …… src/ai/vision.js（小さな画像 AI。はじめて使うときに読みこむ）
+ *   文字を読む …… 同じく vision.js と、読んだ文字を分ける src/ai/page.js
  *   答えを作る …… src/ai/style.js・advice.js（決まりごとによる計算）
  */
-import { look, lookAtItems, pruneLooks } from './ai/vision.js';
+import { look, lookAtItems, pruneLooks, readText } from './ai/vision.js';
+import { readPage } from './ai/page.js';
 import { similarity } from './ai/similarity.js';
 import { answer, judgePurchase, recreate, toMetadata } from './ai/advice.js';
 import { buildOutfits, explain, likedPairs, profile, readRequest } from './ai/style.js';
@@ -17,10 +19,25 @@ export { GREETING } from './ai/advice.js';
 /** 1 度に読み取る写真の枚数。 */
 export const MAX_AI_IMAGES = 4;
 
-export const analyzeImages = async (images, categories, colors) => {
+/**
+ * 写真から、登録する服の情報を読み取る。
+ * images は一覧用に縮めた写真、sources は縮める前の写真（文字を読むのに使う）。
+ */
+export const analyzeImages = async (images, sources, categories, colors) => {
+  const pages = [];
+  let textFailed = false;
+  for (const src of sources.slice(0, MAX_AI_IMAGES)) {
+    // 文字が読めなくても、服の種類と色だけは答える。
+    try { pages.push(await readText(src)); } catch { textFailed = true; break; }
+  }
+  const page = readPage(pages);
   const looks = [];
-  for (const src of images.slice(0, MAX_AI_IMAGES)) looks.push(...await look(src));
-  return toMetadata(looks, categories, colors);
+  for (const [n, src] of images.slice(0, MAX_AI_IMAGES).entries()) {
+    // 文字ばかりの画面写真（組成の表など）は、服の見た目の判断に使わない。
+    if (n && pages[n]?.lines.length > 12) continue;
+    looks.push(...await look(src, [n === 0 && page.photo ? page.photo : [0, 1]]));
+  }
+  return { data: toMetadata(looks, categories, colors, page), textFailed };
 };
 
 export const askChat = async (question, image, history, items, coords) => answer(question, history, items, coords, image ? (await look(image))[0] : null);

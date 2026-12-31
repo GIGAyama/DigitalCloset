@@ -14,28 +14,36 @@ const top = (scores) => Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
 
 const MATERIAL_SURE = { denim: ['デニム', 0.85], lace: ['レース', 0.85] };
 
+/** 組成の文から、手入れのしかたを決める素材を選ぶ。 */
+const careKind = (text = '') => [['ニット', /ウール|カシミヤ|モヘヤ|アルパカ|アンゴラ/], ['レザー', /革/], ['ナイロン・ポリエステル', /^(?:[^:]*: )?(?:ナイロン|ポリエステル)/]].find(([, re]) => re.test(text))?.[0];
+
 /** 見た結果を、登録する服の情報にする。分からないものは入れない（書いてあったものを消さないため）。 */
-export const toMetadata = (looks, categories, colors) => {
+export const toMetadata = (looks, categories, colors, page = {}) => {
   // 2 枚目からはタグなどの接写のことが多いので、1 枚目を重く見る。
   const sum = {};
   looks.forEach((l, n) => { for (const [k, v] of Object.entries(l.types)) sum[k] = (sum[k] || 0) + v * (n ? 0.5 : 2); });
-  const type = top(sum)[0];
+  // 商品名に種類が書いてあれば、見た目の判断より確かなので先に使う。
+  const type = typeInText(page.name) || top(sum)[0];
   const t = TYPES[type];
   const first = looks[0];
   const [pattern, sure] = top(first.patterns);
-  const color = first.colors[0].name;
+  const color = page.color || first.colors[0].name;
   const label = pickUserColor(color, colors);
   const mat = top(first.materials);
-  const material = t.material || (MATERIAL_SURE[mat[0]] && mat[1] > MATERIAL_SURE[mat[0]][1] ? MATERIAL_SURE[mat[0]][0] : '');
+  // 商品ページに組成が写っていないときは、見た目の推測を「組成」として入れない。
+  const guess = !page.isPage;
+  const kind = t.material || (MATERIAL_SURE[mat[0]] && mat[1] > MATERIAL_SURE[mat[0]][1] ? MATERIAL_SURE[mat[0]][0] : '');
   const partner = { tops: 'ボトムス', bottoms: 'トップス', dress: 'アウターや靴', outer: 'トップスやボトムス' }[t.slot] || '服';
   return {
-    name: `${label === 'その他' ? color : label}の${sure > 0.6 ? PATTERNS[pattern] : ''}${t.name}`,
+    name: page.name || `${label === 'その他' ? color : label}の${sure > 0.6 ? PATTERNS[pattern] : ''}${t.name}`,
     category: pickUserCategory(type, categories),
     color: label,
     seasons: t.seasons,
-    ...(material && { material }),
+    ...((page.material || (guess && kind)) && { material: page.material || kind }),
+    ...(page.brand && { brand: page.brand }),
+    ...(page.price && { price: page.price }),
     coordinate: `${matchingColors(color).slice(0, 3).join('・')}の${partner}と合わせやすい色です。`,
-    advice: careFor(type, material),
+    advice: careFor(type, careKind(page.material) || kind),
   };
 };
 
