@@ -70,6 +70,15 @@ export function runLocalChecks(cfg) {
     !hook || existsSync(join('public', hook[1].replace(/^\.?\//, ''))),
     'index.html が読んでいる install-hook.js の実体が在ること');
 
+  // 「見つかりません」のページは、/abc/def のような深い所でも出る。
+  // 行き先を「./」と書くと、押しても同じページに戻るだけで、アプリへ帰れない。
+  // （quality.config.json の htmlFiles には入れない。入れると、この中の <style> が
+  //  本体の CSS に混ざり、本体から消しても通ってしまう検査が出る）
+  const lost = existsSync('public/404.html') ? readFileSync('public/404.html', 'utf8').replace(/<!--[\s\S]*?-->/g, '') : '';
+  const exits = [...lost.matchAll(/\bhref=["']([^"']*)["']/g)].map((m) => m[1]);
+  add('E_404_LINKS', exits.length > 0 && exits.every((to) => /^\/(?!\/)/.test(to)) && !/<script|\son\w+=/i.test(lost),
+    '404.html から「/」で始まる行き先でアプリへ戻れて、JavaScript に頼っていないこと');
+
   return out;
 }
 

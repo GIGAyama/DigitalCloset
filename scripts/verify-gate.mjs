@@ -121,6 +121,8 @@ const CASES = [
     mutate: (s) => s.replace('if (!userAskedUpdate || reloading) return;\n    reloading = true;', '') },
   { id: 'E_OFFLINE_HTML', file: 'public/offline.html', how: 'offline.html に JavaScript を足す',
     mutate: (s) => s.replace('</body>', '<script>console.log(1)</script>\n</body>') },
+  { id: 'E_404_LINKS', file: 'public/404.html', how: '404.html の行き先を「./」にする',
+    mutate: (s) => s.replace('href="/"', 'href="./"') },
   { id: 'E_SW_VERSION_GENERATED', file: 'public/sw.js', how: 'APP_VERSION を手書きに戻す',
     mutate: (s) => s.replace("const APP_VERSION = 'dev'; /* __APP_VERSION__ */", "const APP_VERSION = 'v1';") },
 
