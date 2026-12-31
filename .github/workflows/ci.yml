@@ -25,7 +25,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # AI の答え方（組み合わせ・相談・読み取り結果の文）と、重みのファイルの確かめ。
+      # 読みこみ忘れた名前や、React の決まりの守り忘れ。組み立て（build）は通ってしまい、
+      # その画面を開くまで気づけない。
+      - name: Lint
+        run: npm run lint
+
+      # 日付・検索・書き出しの計算、AI の答え方（組み合わせ・相談・読み取り結果の文）、重みのファイルの確かめ。
       - name: Test
         run: npm test
 

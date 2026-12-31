@@ -8,6 +8,7 @@
  *   - 押すまで切り替わらないか（3秒放置して waiting のままか）
  *   - 押したら切り替わるか
  *   - 他アプリのキャッシュを巻き添えにしないか
+ *   - ほかのアプリの「共有」で届いた写真が、追加の画面に出るか（圏外でも）
  *   - 圏外で起動するか／本体が無ければ offline.html が出るか
  *
  * 使い方: node tools/measure-pwa.mjs [--url http://127.0.0.1:4173/]
@@ -98,13 +99,14 @@ const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } })
 const page = await ctx.newPage();
 
 let navigations = 0;
-page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations++; });
+// framenavigated は数えない。履歴の書きかえ（画面の行き来）でも起きるので、読みこみ直しと見分けられない。
+page.on('load', () => { navigations++; });
 
 // --- 1. まっさらな状態で1回開く ------------------------------------------
 await page.goto(URL_ARG, { waitUntil: 'networkidle' });
 await page.waitForTimeout(2500);
 
-ok('初回訪問で勝手にリロードしない', navigations === 1, `画面遷移 ${navigations} 回（1回なら正常）`);
+ok('初回訪問で勝手にリロードしない', navigations === 1, `読みこみ ${navigations} 回（1回なら正常）`);
 
 const reg1 = await page.evaluate(async () => {
   const r = await navigator.serviceWorker.getRegistration();
@@ -141,7 +143,6 @@ await page.evaluate(async () => {
   await r.update();
 });
 // 3秒放置する。押していないのに切り替わるなら、ここで controller が変わる。
-const controllerBefore = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL || null);
 await page.waitForTimeout(3000);
 
 const state = await page.evaluate(async () => {
@@ -158,21 +159,22 @@ ok('押すまで切り替わらない（3秒放置）', state.waiting === true,
 const navsBeforeApply = navigations;
 
 // --- 4. 画面の案内が出ているか、押したら切り替わるか ----------------------
-const notice = page.getByText('あたらしい版があります');
+const notice = page.getByText('新しい版があります');
 const noticeShown = await notice.count() > 0;
-ok('更新の案内が画面に出る', noticeShown, noticeShown ? '「あたらしい版があります」を表示' : '案内が出ていない');
+ok('更新の案内が画面に出る', noticeShown, noticeShown ? '「新しい版があります」を表示' : '案内が出ていない');
 
 if (noticeShown) {
-  await page.getByRole('button', { name: 'さいしんに する' }).click();
+  await page.getByRole('button', { name: '更新する' }).click();
   await page.waitForTimeout(3000);
   const after = await page.evaluate(async () => {
     const r = await navigator.serviceWorker.getRegistration();
     const keys = await caches.keys();
     const ai = (await (await caches.open('digital-closet-ai')).keys()).map((q) => new URL(q.url).pathname);
-    return { waiting: !!r.waiting, keys, ai };
+    const [used] = JSON.parse((await (await fetch('./sw.js')).text()).match(/AI_FILES = (\[.*?\]);/)[1]);
+    return { waiting: !!r.waiting, keys, ai, used: new URL(used, location.href).pathname };
   });
   ok('押したら切り替わる', after.waiting === false && navigations > navsBeforeApply,
-    `waiting=${after.waiting} / 押したあとの画面遷移 +${navigations - navsBeforeApply}`);
+    `waiting=${after.waiting} / 押したあとの読みこみ +${navigations - navsBeforeApply}`);
 
   const survivors = after.keys.filter((k) => k === 'other-app-static-v1' || k === 'townmap-mikke-static-v3');
   ok('他アプリのキャッシュが残っている', survivors.length === 2,
@@ -181,8 +183,10 @@ if (noticeShown) {
   const stale = after.keys.filter((k) => k.startsWith('digital-closet-') && !k.includes('-test') && k !== 'digital-closet-ai');
   ok('自アプリの古いキャッシュは消えている', stale.length === 0,
     stale.length ? `残っている: ${stale.join(', ')}` : '古い版は削除済み');
-  ok('AI の部品は残り、使わなくなったものだけ消えている', after.ai.length === 1 && !after.ai[0].includes('old-model'),
+  ok('AI の部品は残り、使わなくなったものだけ消えている', after.ai.some((p) => p === after.used) && !after.ai.some((p) => p.includes('old-model')),
     `残っている: ${after.ai.join(', ') || '（無し）'}`);
+  ok('AI を使っている端末には、AI を動かすプログラムの新しい版も入る', after.ai.some((p) => /\.worker-.*\.js$/.test(p)),
+    '入っていないと、更新したあと圏外で AI が動かなくなる');
 }
 
 // 書き換えた sw.js を元に戻す
@@ -195,8 +199,47 @@ const p2 = await ctx2.newPage();
 await p2.goto(URL_ARG, { waitUntil: 'networkidle' });
 await p2.waitForTimeout(2500);          // 先読みが終わるのを待つ
 
+// AI を使ったことのない端末に、更新のたびに AI の部品を読ませない。
+writeFileSync(SW_FILE, original.replace(/^const APP_VERSION = '([^']*)';/m, (_, v) => `const APP_VERSION = '${v}-test2';`));
+const quiet = await p2.evaluate(async () => {
+  const r = await navigator.serviceWorker.getRegistration();
+  await r.update();
+  for (let i = 0; i < 50 && !r.waiting; i++) await new Promise((ok) => setTimeout(ok, 100));
+  return { waiting: !!r.waiting, ai: (await (await caches.open('digital-closet-ai')).keys()).length };
+});
+writeFileSync(SW_FILE, original);
+ok('AI を使っていない端末は、更新のときに AI の部品を読まない', quiet.waiting && quiet.ai === 0, `読んだもの ${quiet.ai} 件`);
+
+// 「共有」は、端末が ./share へ写真を POST する。サーバーは無いので、Service Worker が受けとれなければ 404 になる。
+const share = async () => {
+  await p2.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+    canvas.getContext('2d').fillRect(60, 60, 180, 280);
+    const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
+    const files = new DataTransfer();
+    ['a.png', 'b.png'].forEach((name) => files.items.add(new File([blob], name, { type: 'image/png' })));
+    const form = Object.assign(document.createElement('form'), { method: 'post', action: './share', enctype: 'multipart/form-data' });
+    form.append(Object.assign(document.createElement('input'), { type: 'file', name: 'photos', multiple: true, files: files.files }));
+    document.body.append(form);
+    form.submit();
+  });
+  await p2.waitForURL(/[?]go=add/, { timeout: 8000 }).catch(() => {});
+  await p2.waitForTimeout(1500);
+  return p2.evaluate(async () => ({
+    title: document.querySelector('main')?.getAttribute('aria-label') || document.body.innerText.slice(0, 60),
+    photos: [...document.querySelectorAll('main img')].filter((i) => i.naturalWidth > 0).length,
+    left: await caches.has('digital-closet-share'),
+  }));
+};
+const shared = await share();
+ok('「共有」で届いた写真が、追加の画面に出る', shared.title === 'アイテムを追加' && shared.photos >= 2 && !shared.left,
+  `画面「${shared.title}」写真 ${shared.photos} 枚${shared.left ? '（受けとったあとの控えが残っている）' : ''}`);
+await p2.goto(URL_ARG, { waitUntil: 'networkidle' });
+
 await stopServer();
-await p2.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+const sharedOffline = await share();
+ok('圏外でも「共有」を受けとる', sharedOffline.title === 'アイテムを追加' && sharedOffline.photos >= 2, `画面「${sharedOffline.title}」写真 ${sharedOffline.photos} 枚`);
+await p2.goto(URL_ARG, { waitUntil: 'domcontentloaded' }).catch(() => {});
 await p2.waitForTimeout(2000);
 const offlineWorks = await p2.evaluate(() =>
   !!document.querySelector('#root')?.children.length

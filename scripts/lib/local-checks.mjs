@@ -42,9 +42,6 @@ export function runLocalChecks(cfg) {
   const add = (id, ok, message) => out.push({ id, ok, message, severity: 'error' });
 
   const srcFiles = walk('src');
-  const js = stripComments(
-    srcFiles.filter((p) => ['.js', '.jsx'].includes(extname(p)))
-      .map((p) => readFileSync(p, 'utf8')).join('\n'));
   const css = stripComments(
     srcFiles.filter((p) => extname(p) === '.css')
       .map((p) => readFileSync(p, 'utf8')).join('\n'));
@@ -55,11 +52,13 @@ export function runLocalChecks(cfg) {
     'タップ領域を広げる .tap-44 が疑似要素で用意されていること');
 
   // モーダルは、開いている間ほかを触れなくし、Esc で閉じられること。
-  // モーダルを持たないなら対象外。
-  add('F2_MODAL_A11Y', (() => {
-    if (!/role="dialog"/.test(js)) return !/Modal/.test(js);
-    return /aria-modal="true"/.test(js) && /['"]Escape['"]/.test(js);
-  })(), 'モーダルに role="dialog" / aria-modal と Esc で閉じる処理が在ること');
+  // ファイルごとに見る。まとめて見ると、片方のモーダルから Esc の処理が消えても、
+  // もう片方に残っている分で通ってしまう。
+  const dialogs = srcFiles.filter((p) => ['.js', '.jsx'].includes(extname(p)))
+    .map((p) => [p, stripComments(readFileSync(p, 'utf8'))]).filter(([, s]) => /\brole\s*[=:]\s*["']dialog["']/.test(s));
+  const trapped = dialogs.filter(([, s]) => !/(?<!\[)aria-modal["']?\s*[=:]\s*["']true["']/.test(s) || !/['"]Escape['"]/.test(s)).map(([p]) => p);
+  add('F2_MODAL_A11Y', dialogs.length > 0 && trapped.length === 0,
+    `role="dialog" のある ${dialogs.length} つのファイルすべてに、aria-modal と Esc で閉じる処理が在ること${trapped.length ? `（欠け: ${trapped.join(', ')}）` : ''}`);
 
   // 正本の E_INSTALL_HOOK は「<head> で合図を受けているか」を見る。
   // 読み込んでいる先のファイルが在るかは見ていないので、ここで見る。
@@ -75,6 +74,25 @@ export function runLocalChecks(cfg) {
 }
 
 /**
+ * はじめの表示までに読む JavaScript。index.html が呼ぶものと、そこから import でつながるもの。
+ * 画面を開くときに読むもの（import() で分けたもの）は入らない。
+ */
+export function initialJs(dist) {
+  const html = readFileSync(join(dist, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const tags = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']|<link\b(?=[^>]*\brel=["']modulepreload["'])[^>]*\bhref=["']([^"']+)["']/g)];
+  const todo = tags.map((m) => (m[1] || m[2]).replace(/^\.?\//, ''));
+  const seen = new Set();
+  while (todo.length) {
+    const rel = todo.pop();
+    if (seen.has(rel) || !existsSync(join(dist, rel))) continue;
+    seen.add(rel);
+    const dir = rel.split('/').slice(0, -1).join('/');
+    for (const m of readFileSync(join(dist, rel), 'utf8').matchAll(/\bimport\s*(?:[^"'()]*?\bfrom\s*)?["']\.\/([^"']+\.js)["']/g)) todo.push(`${dir}/${m[1]}`);
+  }
+  return [...seen].sort();
+}
+
+/**
  * ビルドした結果を見るもの。正本は原文だけを見るので、ここは守備範囲の外。
  * dist が無ければ何も返さない（ビルド前でもゲートが動くように）。
  */
@@ -83,10 +101,11 @@ export function runBuildChecks(cfg) {
   const add = (id, ok, message) => out.push({ id, ok, message, severity: 'error' });
   if (!existsSync('dist')) return out;
 
-  const assets = walk('dist/assets');
-  const jsBytes = assets.filter((p) => extname(p) === '.js').reduce((n, p) => n + statSync(p).size, 0);
-  add('F5_INITIAL_JS', jsBytes <= cfg.limits.maxInitialJsBytes,
-    `初回 JS が ${(cfg.limits.maxInitialJsBytes / 1024).toFixed(0)}KB 以下であること（実測 ${(jsBytes / 1024).toFixed(1)}KB）`);
+  // 画面ごとに分けてあるので、はじめに読むものだけを数える。全部の合計は P_TOTAL_ASSETS が見る。
+  const first = initialJs('dist');
+  const jsBytes = first.reduce((n, p) => n + statSync(join('dist', p)).size, 0);
+  add('F5_INITIAL_JS', first.some((p) => p.startsWith('assets/')) && jsBytes <= cfg.limits.maxInitialJsBytes,
+    `初回 JS が ${(cfg.limits.maxInitialJsBytes / 1024).toFixed(0)}KB 以下であること（実測 ${(jsBytes / 1024).toFixed(1)}KB／${first.length} 本）`);
 
   const size = (list) => list.reduce((n, p) => n + statSync(p).size, 0);
   const isAi = (p) => p.startsWith(join('dist', 'ai'));
