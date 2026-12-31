@@ -107,7 +107,8 @@ export function Strip({ query, shown, onChange, wrap = false, className }) {
 export function Conditions({ list, onChange, onClear }) {
   if (!list.length) return null;
   // 外した札は消えるので、先にフォーカスを移しておく。となりが無ければ、しぼりこみのボタンへ。
-  const leave = (next) => (next || document.querySelector('[data-nav="filter"]')).focus({ preventScroll: true });
+  // 「選ぶ」の間は、そのボタンが無い。かわりに、いつもあるしぼりこみの帯へ移す（行き先が無いと、ここで止まって、条件を外せない）。
+  const leave = (next) => (next || document.querySelector('[data-nav="filter"], [role="toolbar"] [tabindex="0"]')).focus({ preventScroll: true });
   return (
     <div role="group" aria-label="しぼっている条件" className="flex flex-wrap items-center gap-2 py-1.5">
       {list.map(({ key, text, off }) => (
