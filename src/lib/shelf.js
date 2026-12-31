@@ -2,7 +2,7 @@
  * クローゼットの一覧に関わる計算。画面にもデータベースにも触らないので、そのまま確かめられる。
  */
 import { ago, daysBetween, fromYmd, ymd } from './date.js';
-import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, seasonNow, valuesOf, wearCount, yen } from './items.js';
+import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, presetYear, seasonNow, valuesOf, wearCount, yen } from './items.js';
 
 /** 並び順 → カードに出す値。くらべている値を見せないと、並んだわけが分からない。 */
 const SHOWN = {
@@ -124,6 +124,18 @@ export const moveTo = (key, at, count, cols) => {
     case 'End': return count - 1;
     default: return at;
   }
+};
+
+/** 購入年を、多い順に [年, 着数] で。まだ入っていない服は '' に数える（countBy は、空のものを数えない）。 */
+export const yearsIn = (items, yearIn = (i) => i.purchaseYear) => {
+  const count = new Map();
+  for (const y of items.map(yearIn)) count.set(y, (count.get(y) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]);
+};
+/** まとめて購入年を入れるときの、はじめの年。いちばん多い年。どの服も空なら、登録したときと同じく、登録した年。 */
+export const yearToStart = (items) => {
+  const [year] = yearsIn(items).find(([y]) => y) || yearsIn(items, (i) => presetYear('', i.createdAt || undefined))[0];
+  return year;
 };
 
 /** まとめて変える前の値。「元に戻す」で、そのまま patchItems に渡す。 */

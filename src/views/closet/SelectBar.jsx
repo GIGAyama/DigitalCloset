@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Archive, CalendarCheck, Check, Heart, Leaf, MapPin, Minus, ShoppingBag } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
-import { PLACES, SEASONS, countBy } from '../../lib/items.js';
-import { valuesBefore } from '../../lib/shelf.js';
+import { PLACES, SEASONS } from '../../lib/items.js';
+import { valuesBefore, yearToStart, yearsIn } from '../../lib/shelf.js';
 import { YearSelect } from '../../ui/YearSelect.jsx';
 import { Button, Dialog, Field, cx } from '../../ui/index.jsx';
 import { useToast } from '../../ui/toast.jsx';
@@ -51,11 +51,14 @@ function SeasonDialog({ items, onSave, onClose }) {
 
 /** 購入年。まとめて登録した服には、登録した年が入っている。前から持っていた服だと気づいたときに、1 着ずつ直さずにすむように。 */
 function YearDialog({ items, onSave, onClose }) {
-  const now = [...countBy(items, (i) => i.purchaseYear)].sort((a, b) => b[1] - a[1]);
-  const [year, setYear] = useState(now[0][0]);
+  const now = yearsIn(items);
+  const [year, setYear] = useState(() => yearToStart(items));
+  const blank = now.every(([y]) => !y);
+  const hint = blank ? 'いまは空いています。登録した年にしてあります。'
+    : now.length > 1 && `いまは、${now.slice(0, 3).map(([y, n]) => `${y ? `${y}年` : '空いている服'}が${n}着`).join('、')}${now.length > 3 ? 'など' : ''}です。ぜんぶ、この年になります。`;
   return (
     <Dialog open title={`${items.length}着の購入年`} onClose={onClose}>
-      <Field label="購入年" hint={now.length > 1 ? `いまは、${now.slice(0, 3).map(([y, n]) => `${y ? `${y}年` : '空いている服'}が${n}着`).join('、')}${now.length > 3 ? 'など' : ''}です。ぜんぶ、この年になります。` : undefined} className="mb-5">
+      <Field label="購入年" hint={hint} className="mb-5">
         <YearSelect value={year} onChange={setYear} />
       </Field>
       <Button kind="main" full onClick={() => onSave(year)}>この年にする</Button>
@@ -129,9 +132,10 @@ export default function SelectBar({ items, onDone }) {
           </button>
         ))}
       </div>
-      {open === 'place' && <PlaceDialog items={items} onClose={() => setOpen('')} onSave={(place) => { setOpen(''); change('place', () => place, place ? `${n}着を「${place}」にしました` : `${n}着を、手元にある服にしました`); }} />}
-      {open === 'season' && <SeasonDialog items={items} onClose={() => setOpen('')} onSave={(valueOf) => { setOpen(''); change('seasons', valueOf, `${n}着の季節を変えました`); }} />}
-      {open === 'year' && <YearDialog items={items} onClose={() => setOpen('')} onSave={(year) => { setOpen(''); change('purchaseYear', () => year, year ? `${n}着の購入年を、${year}年にしました` : `${n}着の購入年を空けました`); }} />}
+      {/* 窓を開いている間に、ほかのタブで全部消されることがある。0 着のまま出すと、画面ごとこわれる。 */}
+      {n > 0 && open === 'place' && <PlaceDialog items={items} onClose={() => setOpen('')} onSave={(place) => { setOpen(''); change('place', () => place, place ? `${n}着を「${place}」にしました` : `${n}着を、手元にある服にしました`); }} />}
+      {n > 0 && open === 'season' && <SeasonDialog items={items} onClose={() => setOpen('')} onSave={(valueOf) => { setOpen(''); change('seasons', valueOf, `${n}着の季節を変えました`); }} />}
+      {n > 0 && open === 'year' && <YearDialog items={items} onClose={() => setOpen('')} onSave={(year) => { setOpen(''); change('purchaseYear', () => year, year ? `${n}着の購入年を、${year}年にしました` : `${n}着の購入年を空けました`); }} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@ process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, EMPTY_QUERY, NONE, filterItems, tidyItem, wearStats } from '../src/lib/items.js';
-import { choiceText, choicesOf, cleared, conditions, looksLost, moveTo, phrases, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn } from '../src/lib/shelf.js';
+import { choiceText, choicesOf, cleared, conditions, looksLost, moveTo, phrases, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
 
 const DAY = 86400000;
 const TODAY = '2026-12-31';
@@ -139,6 +139,17 @@ test('季節の入っていない服も選べて、1年中着る服は、季節�
     const left = (onlySeason) => filterItems(items, { season, onlySeason, category: 'トップス' }, wears, TODAY).length;
     assert.equal(left(false) - left(true), count({ season, category: 'トップス' }), season);
   }
+});
+
+test('まとめて購入年を入れる窓は、空の服だけを選んでも開ける。はじめの年は、いちばん多い年か、登録した年', () => {
+  const at = (y) => new Date(y, 5, 1).getTime();
+  const year = (purchaseYear, made = 2026) => ({ purchaseYear, createdAt: at(made) });
+  assert.deepEqual(yearsIn([year('2019'), year(''), year('')]), [['', 2], ['2019', 1]], '空の服も数える');
+  assert.equal(yearToStart([year('2019'), year(''), year('')]), '2019');
+  assert.equal(yearToStart([year('2019'), year('2024'), year('2024')]), '2024');
+  assert.equal(yearToStart([year('', 2024)]), '2024', 'どの服も空なら、登録した年');
+  assert.equal(yearToStart([year('', 2024), year('', 2025), year('', 2025)]), '2025');
+  assert.equal(yearToStart([{ purchaseYear: '', createdAt: 0 }]), String(new Date().getFullYear()), '登録した日が分からない服は、ことし');
 });
 
 test('服の記録が消えたように見えるのは、控えがあるのに 1 着も無く、自分で消した印も無いとき', () => {

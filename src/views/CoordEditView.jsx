@@ -19,8 +19,9 @@ import { WornLine } from './coord/WornLine.jsx';
 const SIDE = 'contents lg:block lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:p-5 lg:bg-white lg:border lg:border-gray-100 lg:rounded-3xl lg:shadow-sm'
   + ' short:block short:col-start-2 short:row-start-1 short:sticky short:top-4 short:max-h-[calc(100dvh-9.5rem)] short:overflow-y-auto';
 // 縦のスマホでは、選んだ服だけを上に貼りつける。文字を大きくして高さが足りないときは、貼りつけない。
+// 広い画面の static には「!」が要る。付けないと、高さの条件のほうが勝って貼りついたままになり、下の一覧の帯が、その高さのぶん下へずれる。
 const TOP = '-mx-4 -mt-4 px-4 py-2 sm:-mx-6 sm:-mt-6 sm:px-6 bg-white border-b border-gray-200 z-10 [@media(min-height:480px)]:sticky top-0'
-  + ' lg:static lg:!m-0 lg:!p-0 lg:border-0 short:static short:!m-0 short:!p-0 short:border-0 short:bg-transparent';
+  + ' lg:!static lg:!m-0 lg:!p-0 lg:border-0 short:!static short:!m-0 short:!p-0 short:border-0 short:bg-transparent';
 
 /** コーデを作る・直す。id … 直すコーデ / items … はじめから選んでおく服の ID */
 export default function CoordEditView({ id, items }) {
