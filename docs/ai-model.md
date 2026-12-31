@@ -1,0 +1,49 @@
+# 写真を見る AI について
+
+## 何を動かしているか
+
+| もの | 大きさ | 出どころ | ライセンス |
+|---|---|---|---|
+| `public/ai/closet-vision-*.onnx` | 30.6MB | [TinyCLIP](https://github.com/wkcn/TinyCLIP) ViT-40M/32（LAION-400M）の画像側だけを取り出し、4 ビットに縮めたもの | MIT |
+| `ort-wasm-simd-threaded.wasm` | 14.8MB | [onnxruntime-web](https://github.com/microsoft/onnxruntime)（npm から。ビルドのときに `dist/ai/` へ入る） | MIT |
+| `src/ai/labels.json` | 50KB | TinyCLIP の言葉側で作った数値を、[clothing-dataset](https://github.com/alexeygrigorev/clothing-dataset) の写真で調整したもの | 写真は用途自由（商用も可） |
+
+写真の真ん中を 224×224 に切り出して 512 個の数値にし、服の種類・柄・素材・色の言葉と照らし合わせる。
+色はそのうえで画素も数えて決める（`src/ai/color.js`）。
+
+## 正答率（2026-12-31 に測定）
+
+- **服の種類（16 種類）：約 89〜90%**。トップス・ボトムス・靴などの大きな分け方なら約 95%。
+  写真 5,027 枚・344 人ぶんを、送った人ごとに 5 つに分けて測った（同じ人の写真は、学ぶ側と測る側の両方に入れない）
+- 4 ビットに縮めた影響：別の 372 枚・10 種類で、縮める前 95.7% → 縮めた後 95.4%
+- **色：70 枚を目で数えて、はっきり外れたのは 4〜5 枚**。暗い所で撮った白、水色とグレー、こげ茶と黒をまちがえやすい
+- 正解の写真が無く、測っていないもの：バッグ・小物・柄・素材・細かい種類（ニットと長袖カットソーの区別など）
+
+## なぜ LLM（Gemma など）ではないのか
+
+- 写真を読める Gemma でいちばん小さいものでも約 2.4GB あり、GitHub Pages の上限 1GB に入らない
+- iPhone では読みこみ中にページが落ちる報告がある。学校の回線で 1 人 2.4GB は配れない
+- 外のサーバーで動かすと、無料の枠を全員で分け合うことになり、回数の上限ができる
+
+「だれでも・無料で・何回でも」を先に置いて、見る部分だけを AI にし、答えは決まりごとで作っている。
+
+## 作り直すとき
+
+```bash
+python3 -m venv venv && venv/bin/pip install torch open_clip_torch onnx onnxruntime onnxscript pillow
+git clone --depth 1 https://github.com/wkcn/TinyCLIP
+git clone --depth 1 https://github.com/alexeygrigorev/clothing-dataset
+# 重みは TinyCLIP の README の「TinyCLIP ViT-40M/32 Text-19M」から
+mkdir work
+venv/bin/python tools/ai-model/build.py export work TinyCLIP TinyCLIP-ViT-40M-32-Text-19M-LAION400M.pt
+venv/bin/python tools/ai-model/build.py look   work clothing-dataset
+venv/bin/python tools/ai-model/build.py fit    work TinyCLIP      # 正答率が出る
+```
+
+1. `work/closet-vision-*.onnx` を `public/ai/` へ置き、古いものを消す
+2. `work/labels.json` を `src/ai/` へ置く
+3. `src/ai/model.json` の `file`・`bytes`・`sha256` を書き替える（`npm test` が突き合わせる）
+
+⚠️ 部品の版が違うと、中の名前が変わってファイルの印（sha256）は一致しない。正答率で確かめること。
+
+種類を増やすときは `tools/ai-model/labels.py` と `src/ai/catalog.js` の両方に足す（片方だけだと `npm test` が落ちる）。

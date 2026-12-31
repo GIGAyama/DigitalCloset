@@ -7,11 +7,17 @@ import { fileURLToPath } from 'node:url'
 //    公開先（https://digitalcloset.giga-school.com/privacy.html）で 404 になる。
 //    アプリ本体からリンクされていないので、消えても画面では気づけない。
 //    ページを増やしたら、必ずここにも足すこと。
+// AI を動かす部品（WebAssembly と Worker）は、AI の重みと同じ ai/ に置く。
+// assets/ に入れると先読みの対象になり、AI を使わない人にも 14MB を読ませてしまう。
+const assetFileNames = ({ names }) => (names?.some((n) => n.endsWith('.wasm')) ? 'ai/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]')
+
 export default defineConfig({
   plugins: [react()],
   base: './',
+  worker: { format: 'es', rollupOptions: { output: { assetFileNames, entryFileNames: 'ai/[name]-[hash].js' } } },
   build: {
     rollupOptions: {
+      output: { assetFileNames },
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         privacy: fileURLToPath(new URL('./privacy.html', import.meta.url)),

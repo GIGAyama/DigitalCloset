@@ -82,6 +82,15 @@ if (src === before || src.includes("APP_VERSION = 'dev'")) {
   process.exit(1);
 }
 
+// AI の部品の名前。先読みはしない（使う人だけが、はじめて使うときに読む）。
+const aiFiles = all.map((p) => './' + relative(DIST, p).split('\\').join('/')).filter((u) => u.startsWith('./ai/')).sort();
+const withoutAi = src;
+src = src.replace(/^const AI_FILES = .*; \/\* __AI_FILES__ \*\/$/m, `const AI_FILES = ${JSON.stringify(aiFiles)}; /* __AI_FILES__ */`);
+if (src === withoutAi || !aiFiles.some((f) => f.endsWith('.onnx')) || !aiFiles.some((f) => f.endsWith('.wasm'))) {
+  console.error('[build-sw] ❌ AI の部品（ai/*.onnx と ai/*.wasm）が dist/ にそろっていません。');
+  process.exit(1);
+}
+
 writeFileSync(SW, src);
 console.log(`[build-sw] APP_VERSION = ${version}`);
 console.log(`[build-sw] 先読み ${urls.length} 件 / ${(total / 1024).toFixed(1)} KB`);

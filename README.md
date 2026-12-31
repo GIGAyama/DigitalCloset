@@ -21,7 +21,7 @@
 | **コーデ** | 手持ちから2着以上を選んで組み合わせを保存。★5段階で評価できる。★4以上は AI に相談するとき「好みの傾向」として渡される |
 | **カレンダー** | 月ごとの表。日を押して「その日に着た服」を記録する。1日に何着でも登録でき、あとから1件ずつ消せる |
 | **ダッシュボード** | 手持ち／廃棄済みの点数、金額（現在のクローゼット・廃棄済み・累計）、着用回数 Top 5（カテゴリで絞れる）、カテゴリ別の割合 |
-| **設定** | ホーム画面への追加、Gemini API キー、使うモデル、カテゴリと色の候補、書き出し・読み込み、廃棄済みの確認 |
+| **設定** | ホーム画面への追加、AI の機能の説明、カテゴリと色の候補、書き出し・読み込み、廃棄済みの確認 |
 
 アイテムの詳細（一覧のカードを押す）では、価格・着用回数・**CPW（1回あたりの単価）**・
 色・シーズン・素材・購入年に加えて、AI のコーデ提案とお手入れ、
@@ -32,40 +32,43 @@
 
 ### AI を使う機能
 
-**利用者が自分で入れた Gemini API キーがあるときだけ**動きます。
-キーが無くても、登録・記録・ふりかえりはすべて使えます。
+**だれでも、キーの入力も登録もなしに、無料で、何回でも使えます。**
+AI は使っている端末の中で動き、写真も質問も外へ出ません。サーバーも API も使いません。
+
+- **写真を見る部分** … 画像を見分ける小さな AI（TinyCLIP を 4 ビットに縮めたもの、約 31MB）を、
+  ブラウザの WebAssembly で動かす。GPU は要らない
+- **答えを作る部分** … 見た結果と手持ちの服から、色の相性・季節・場面の決まりごとで組み立てる。
+  **文章を自由に作る LLM ではない。**決まりごとに無い質問には、答えられないと返す
+
+正答率・作り直し方・LLM を使わない理由は **[docs/ai-model.md](./docs/ai-model.md)**。
 
 | 機能 | どこから | 何をするか |
 |---|---|---|
-| 写真の読み取り | アイテム追加／編集の「AIで解析」 | 名前・カテゴリ・色・季節・素材・ブランド・推定価格・購入年・コーデ提案・お手入れを埋める。複数枚まとめて渡せる（タグやロゴの写真を足すと精度が上がる） |
+| 写真の読み取り | アイテム追加／編集の「AIで解析」 | 名前・カテゴリ・色・季節・合わせやすい色・お手入れを埋める。素材は見た目で分かるものだけ。ブランド・価格・購入年は読めないので触らない。4 枚までまとめて渡せる |
 | AI スタイリスト | コーデの「AI提案」／一覧のカード右上の ✨ | 基準にする1着と要望を渡すと、**手持ちの服だけ**を使ったコーデを最大3通り提案する。そのままマイコーデに保存できる |
-| 相談 | クローゼット右上の吹き出し → 💬 | 手持ちと★4以上のコーデを踏まえて質問に答える。画像も添えられる |
+| 相談 | クローゼット右上の吹き出し → 💬 | コーデの提案・枚数の確認・似た服・足りない服・色合わせ・手入れに答える。画像も添えられる |
 | 買わないストッパー | 同 → 🛑 | 買おうか迷っている服の写真を渡すと、手持ちと突き合わせて辛口に判定する（画像が必須） |
 | 逆引きコーデ | 同 → 🔍 | 憧れのスナップ写真を渡すと、手持ちで再現できる組み合わせを出す（画像が必須） |
-| モデルの選択 | 設定の「AIモデル」→「取得」 | そのキーで使えるモデルを一覧し、選んだものを以後の呼び出しに使う（既定は `gemini-2.5-flash`） |
 
 読み取りも提案も、**確認してから保存する**形にしてあります。
-自動では保存されません。AI が返した ID のうち手元に無いものは、保存前に落としています。
+自動では保存されません。
 
 ---
 
 ## どういう作りか
 
 GIGA Standard v5 の **B型**（Vite + React、静的サイト）です。
-サーバーを持ちません。**データはすべて使っている端末の中だけ**にあります。
+データを預かるサーバーを持ちません。**データはすべて使っている端末の中だけ**にあります。
 
 | もの | 置き場所 | 外に出るか |
 |---|---|---|
 | 服の写真・登録内容・コーデ・着用記録 | ブラウザの IndexedDB（`GigaClosetDB` v2 / `items`・`wear_logs`・`coordinates`） | 出ない |
-| Gemini API キー | `localStorage['giga_closet_api_key']` | Google の API へ送る以外は出ない |
-| カテゴリ・色の候補、選んだモデル | `localStorage['giga_closet_custom_categories' / 'giga_closet_custom_colors' / 'giga_closet_gemini_model']` | 出ない |
+| カテゴリ・色の候補 | `localStorage['giga_closet_custom_categories' / 'giga_closet_custom_colors']` | 出ない |
+| 写真を見た結果の控え（作り直せるもの） | ブラウザの IndexedDB（`GigaClosetAI`） | 出ない。書き出しにも含めない |
+| AI の部品（約 45MB） | Cache Storage（`digital-closet-ai`） | はじめて写真の AI を使うときに、自分のサイトから読む |
 
 写真は取り込んだ時点で**長辺 800px・JPEG 品質 0.7 に縮めて** data URL で持ちます。
 元の大きさのままは保存しません。
-
-AI の機能（上の表の6つ）を使うときだけ、
-**利用者が自分で入れた API キー**で Google の Gemini API に問い合わせます。
-キーはリポジトリにもコードにも書かれていません。
 
 ### 構成
 
@@ -75,6 +78,15 @@ vite.config.js              base は /DigitalCloset/（GitHub Pages のサブパ
 src/
   main.jsx                  入口。Service Worker の登録もここ（React の外側）
   App.jsx                   本体（画面はすべてこの中）
+  ai.js                     AI の機能の呼び出し口
+  ai/
+    vision.js               写真を見る AI の窓口（切り出し・進みぐあい・手持ちの控え）
+    vision.worker.js        写真を見る AI の本体（Worker の中で動く）
+    color.js                色を決める
+    catalog.js              服の種類ごとの知識（呼び名・季節・手入れ）
+    style.js                コーデを組み立てて、理由を書く
+    advice.js               相談・ストッパー・逆引き・登録内容の文を作る
+    labels.json model.json  種類の見分けに使う数値と、重みのファイルの印
   pwa.js                    Service Worker の登録と更新の案内
   index.css                 Part I §2 の土台（dvh / safe-area / clamp / tap-44 ほか）
 public/
@@ -84,6 +96,7 @@ public/
   install-hook.js           beforeinstallprompt の捕捉（インラインにしない）
   icons/                    192 / 512 / maskable ×2 / apple-touch-icon
   favicon.png               生成物
+  ai/                       AI の重みとライセンス
 tools/
   src-icon.png              アイコンの原本。全サイズはここ1枚から作られる
   build-icons.mjs           アイコン生成＋セーフゾーンの画素計測
@@ -91,6 +104,8 @@ tools/
   measure.mjs               実ブラウザでコントラスト・タップ領域・横スクロールを測る
   measure-pwa.mjs           PWA の挙動を測る（サーバーを止めて圏外を作る）
   measure-csp.mjs           CSP が本当に効いているかを確かめる
+  ai-model/                 AI の重みと labels.json を作り直す（Python）
+test/                       AI の答え方と、重みのファイルの確かめ
 scripts/
   check-project.mjs         品質ゲート（CI と同じもの）
   lib/giga-v5-checks.mjs    Part I の静的検査
@@ -111,6 +126,7 @@ ROLLOUT.md                  導入したときの記録
 |---|---|
 | `src/**` `index.html` `public/sw.js` `public/manifest.webmanifest` `tools/**` | **ここを直す** |
 | `public/icons/**` `public/favicon.png` | **手で編集しない**（`npm run icons` の生成物） |
+| `public/ai/*.onnx` `src/ai/labels.json` | **手で編集しない**（`tools/ai-model/` の生成物。作り方は `docs/ai-model.md`） |
 | `dist/**` | **手で編集しない**（`npm run build` の生成物） |
 
 **アイコンの原本は `tools/src-icon.png` の1枚だけ**です。
@@ -131,6 +147,7 @@ npm run icons      # tools/src-icon.png から全サイズを作り直す
 ### 出す前に通すもの
 
 ```bash
+npm test               # AI の答え方と、重みのファイル
 npm run build
 npm run check          # 品質ゲート（CI と同じもの）
 npm run verify-gate    # 検査そのものが働いていることを確かめる
@@ -190,7 +207,7 @@ npm run measure:csp                     # 同上
 **`'unsafe-inline'` を足して解決してはいけません。**それでは入れた意味がほとんど無くなります。
 インラインの `<script>` と `onclick=` は使えないので、外部ファイルと `addEventListener` にします。
 
-`connect-src` は `'self'` と `https://generativelanguage.googleapis.com` だけです。
+`connect-src` は `'self'` だけです。AI も端末の中で動くので、外の宛先は 1 つもありません。
 別の宛先へ問い合わせる機能を足すときは、ここも足さないと**黙って止まります**。
 
 `frame-ancestors` は `<meta>` では無視されるので書いていません。
@@ -217,7 +234,11 @@ React の `useEffect` に移すと、effect が走る時点で `load` はもう�
   ホーム画面に追加しておくと消えにくくなります。
   服の写真そのものは IndexedDB にあるため対象外ですが、
   大事な記録は書き出しておくのが安全です
-- Gemini API の呼び出し回数・速度は Google 側の制限に従います
+- 写真の AI は、はじめて使うときに約 45MB を読みます。40 人が同時に使いはじめると約 1.8GB です。
+  一度読めば、アプリを更新しても読み直しません
+- GitHub Pages の通信量の目安は月 100GB です。新しく AI を使う人が月に 2,000 人を超えるころに見直しが要ります
+- 写真の AI は WebAssembly の SIMD に対応したブラウザが要ります（iOS は 16.4 から）。
+  対応していない端末では、写真の AI だけが使えません
 
 ---
 

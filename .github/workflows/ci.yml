@@ -25,6 +25,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # AI の答え方（組み合わせ・相談・読み取り結果の文）と、重みのファイルの確かめ。
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
 

@@ -117,27 +117,14 @@ const externalBlocked = await page.evaluate(() => new Promise((resolve) => {
 ok('許していない CDN からの script が止まる', externalBlocked === true,
   externalBlocked ? '読み込まれなかった' : '読み込まれてしまった');
 
-// --- 6. 許しているものが通ること -------------------------------------------
-// Gemini API の宛先は connect-src に列挙してある。
-// ここでは鍵を持たないので応答は 400 台になるが、「CSP で止められた」のか
-// 「サーバーが断った」のかを取り違えないよう、例外の中身で見分ける。
-const geminiAllowed = await page.evaluate(async () => {
-  try {
-    await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=invalid-key-for-check');
-    return { allowed: true, how: 'サーバーまで届いた' };
-  } catch (e) {
-    // CSP で止めた場合、Chrome は TypeError を投げ、コンソールに Refused to connect を出す
-    return { allowed: false, how: String(e).slice(0, 80) };
-  }
-});
-const cspBlockedGemini = violations.some((v) => /generativelanguage/.test(v));
-ok('Gemini API の宛先を CSP が止めていない', !cspBlockedGemini,
-  cspBlockedGemini
-    ? 'CSP に阻まれた（connect-src を確かめること）'
-    : geminiAllowed.allowed
-      ? 'サーバーまで届いた'
-      : `CSP 違反は出ていない。届かなかったのは回線の都合（${geminiAllowed.how}）。`
-        + '\n     ※ この作業環境は外部へ出られないため、API が実際に応答することは未計測。');
+// --- 6. 外へは 1 つも出ないこと ---------------------------------------------
+// AI も端末の中で動くので、外の宛先は 1 つも許していない。
+// 前の版で使っていた宛先へ送ろうとして、止まることを見る。
+const strayBlocked = await page.evaluate(() =>
+  fetch('https://generativelanguage.googleapis.com/').then(() => false, () => true));
+ok('外の宛先への通信が止まる',
+  strayBlocked && violations.some((v) => /generativelanguage/.test(v)),
+  strayBlocked ? '送られなかった' : '送られてしまった');
 
 await browser.close();
 await new Promise((r) => server.close(r));

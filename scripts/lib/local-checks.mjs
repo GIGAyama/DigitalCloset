@@ -88,9 +88,15 @@ export function runBuildChecks(cfg) {
   add('F5_INITIAL_JS', jsBytes <= cfg.limits.maxInitialJsBytes,
     `初回 JS が ${(cfg.limits.maxInitialJsBytes / 1024).toFixed(0)}KB 以下であること（実測 ${(jsBytes / 1024).toFixed(1)}KB）`);
 
-  const total = walk('dist').reduce((n, p) => n + statSync(p).size, 0);
+  const size = (list) => list.reduce((n, p) => n + statSync(p).size, 0);
+  const isAi = (p) => p.startsWith(join('dist', 'ai'));
+  const ai = walk('dist').filter(isAi);
+  add('P_AI_ASSETS', ai.length > 0 && size(ai) <= cfg.limits.maxAiAssetBytes,
+    `AI の部品が ${(cfg.limits.maxAiAssetBytes / 1048576).toFixed(0)}MB 以下であること（実測 ${(size(ai) / 1048576).toFixed(1)}MB。はじめて使うときにだけ読む）`);
+
+  const total = size(walk('dist').filter((p) => !isAi(p)));
   add('P_TOTAL_ASSETS', total <= cfg.limits.maxTotalAssetBytes,
-    `総アセットが ${(cfg.limits.maxTotalAssetBytes / 1024).toFixed(0)}KB 以下であること（実測 ${(total / 1024).toFixed(1)}KB）`);
+    `AI の部品をのぞく総アセットが ${(cfg.limits.maxTotalAssetBytes / 1024).toFixed(0)}KB 以下であること（実測 ${(total / 1024).toFixed(1)}KB）`);
 
   // 直下に置いた HTML は、vite.config.js の rollupOptions.input に並べたものしか
   // dist/ に出ない。書き落とすと、ファイルはあるのに配信物へ入らず本番で 404 になる。
@@ -104,6 +110,8 @@ export function runBuildChecks(cfg) {
   const sw = readFileSync('dist/sw.js', 'utf8');
   add('E11_VERSION_FILLED', !/APP_VERSION = 'dev'/.test(sw),
     'dist/sw.js の APP_VERSION がビルド時に埋まっていること');
+  add('P_AI_NOT_PRECACHED', !/PRECACHE_URLS = .*(\.onnx|\.wasm)/.test(sw) && /AI_FILES = \["\.\/ai\//.test(sw),
+    'AI の部品が先読みに入っておらず、控えの一覧（AI_FILES）には入っていること');
   add('E11_PRECACHE_FILLED', /PRECACHE_URLS = \["\.\/","\.\/assets\//.test(sw),
     'dist/sw.js の先読み一覧に実際のファイル名が入っていること');
 

@@ -11,11 +11,13 @@
     "measure": "node tools/measure.mjs",
     "measure:pwa": "node tools/measure-pwa.mjs",
     "measure:csp": "node tools/measure-csp.mjs",
+    "test": "node --test test/*.test.mjs",
     "check": "node scripts/check-project.mjs",
     "verify-gate": "node scripts/verify-gate.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.577.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

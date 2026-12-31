@@ -118,6 +118,12 @@ ok('Service Worker が登録されている', !!reg1 && reg1.state === 'activate
 await page.evaluate(async () => {
   await caches.open('other-app-static-v1');
   await caches.open('townmap-mikke-static-v3');
+  // AI の部品は、版が替わっても読み直さずに残す。使わなくなったものだけを消す。
+  const ai = await caches.open('digital-closet-ai');
+  const sw = await (await fetch('./sw.js')).text();
+  const [used] = JSON.parse(sw.match(/AI_FILES = (\[.*?\]);/)[1]);
+  await ai.put(new URL(used, location.href), new Response('used'));
+  await ai.put(new URL('./ai/old-model.onnx', location.href), new Response('old'));
 });
 const cachesBefore = await page.evaluate(() => caches.keys());
 ok('検証用に他アプリのキャッシュを設置', cachesBefore.length >= 2, cachesBefore.join(', '));
@@ -162,7 +168,8 @@ if (noticeShown) {
   const after = await page.evaluate(async () => {
     const r = await navigator.serviceWorker.getRegistration();
     const keys = await caches.keys();
-    return { waiting: !!r.waiting, keys };
+    const ai = (await (await caches.open('digital-closet-ai')).keys()).map((q) => new URL(q.url).pathname);
+    return { waiting: !!r.waiting, keys, ai };
   });
   ok('押したら切り替わる', after.waiting === false && navigations > navsBeforeApply,
     `waiting=${after.waiting} / 押したあとの画面遷移 +${navigations - navsBeforeApply}`);
@@ -171,9 +178,11 @@ if (noticeShown) {
   ok('他アプリのキャッシュが残っている', survivors.length === 2,
     `残 ${survivors.length}/2 … いま在るもの: ${after.keys.join(', ')}`);
 
-  const stale = after.keys.filter((k) => k.startsWith('digital-closet-') && !k.includes('-test'));
+  const stale = after.keys.filter((k) => k.startsWith('digital-closet-') && !k.includes('-test') && k !== 'digital-closet-ai');
   ok('自アプリの古いキャッシュは消えている', stale.length === 0,
     stale.length ? `残っている: ${stale.join(', ')}` : '古い版は削除済み');
+  ok('AI の部品は残り、使わなくなったものだけ消えている', after.ai.length === 1 && !after.ai[0].includes('old-model'),
+    `残っている: ${after.ai.join(', ') || '（無し）'}`);
 }
 
 // 書き換えた sw.js を元に戻す
