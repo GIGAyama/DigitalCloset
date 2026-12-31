@@ -37,7 +37,7 @@ const THUMB = 'w-16 h-16 short:w-12 short:h-12 max-[279px]:w-9 max-[279px]:h-9';
 
 const Answer = ({ main, icon: Icon, title, text, onClick }) => (
   <button type="button" onClick={onClick}
-    className={cx('w-full flex items-center gap-4 text-left rounded-2xl px-5 transition active:scale-[0.98] shadow-sm border', main ? 'py-6 bg-gray-900 border-gray-900 text-white hover:bg-gray-800' : 'py-4 bg-white border-gray-300 text-gray-900 hover:bg-gray-50')}>
+    className={cx('w-full flex items-center gap-4 max-[279px]:gap-2.5 text-left rounded-2xl px-5 max-[279px]:px-3 transition active:scale-[0.98] shadow-sm border', main ? 'py-6 bg-gray-900 border-gray-900 text-white hover:bg-gray-800' : 'py-4 bg-white border-gray-300 text-gray-900 hover:bg-gray-50')}>
     <Icon size={main ? 32 : 26} className="shrink-0" aria-hidden="true" />
     <span className="min-w-0"><span className={cx('block font-bold', main && 'text-lg leading-snug')}>{title}</span><span className={cx('block text-sm mt-0.5 leading-relaxed', main ? 'text-gray-200' : 'text-gray-700')}>{text}</span></span>
   </button>
@@ -57,7 +57,7 @@ export function AskStep({ list, onOne, onMany, onRepick }) {
         {list.slice(0, n > SHOWN + 1 ? SHOWN : n).map((p) => <li key={p.id}><Photo src={p.image} className={cx(THUMB, 'rounded-xl')} /></li>)}
         {n > SHOWN + 1 && <li className={cx(THUMB, 'rounded-xl bg-gray-200 text-gray-800 text-xs font-bold flex flex-col items-center justify-center text-center')}><span>ほか</span><span>{n - SHOWN}枚</span></li>}
       </ul>
-      <div className="grid gap-3 short:grid-cols-2">{n >= 5 ? answers.reverse() : answers}</div>
+      <div className="grid grid-cols-1 gap-3 short:grid-cols-2">{n >= 5 ? answers.reverse() : answers}</div>
       <div className="text-center"><Button size="sm" kind="line" onClick={onRepick}>写真を選びなおす</Button></div>
     </Page>
   );

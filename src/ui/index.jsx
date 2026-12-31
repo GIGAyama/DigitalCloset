@@ -4,7 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
-import { phrases } from '../lib/shelf.js';
+import { clusters, ending, pieces } from '../lib/shelf.js';
 import { useBackToClose, useNav } from '../nav.jsx';
 import { forget } from './inbox.js';
 
@@ -20,10 +20,11 @@ const KINDS = {
   danger: 'bg-red-700 text-white hover:bg-red-800 shadow-sm',
   dangerTint: 'bg-red-50 text-red-700 hover:bg-red-100',
 };
+// とても狭い画面（スマホを 200% に拡大したとき）では、左右の余白をつめる。そのままだと、2 つ並べたボタンが右へはみ出す。
 const SIZES = {
-  lg: 'min-h-[56px] px-5 py-3 text-base rounded-2xl gap-2',
-  md: 'min-h-[48px] px-4 py-2.5 text-sm rounded-xl gap-1.5',
-  sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-lg gap-1 tap-44',
+  lg: 'min-h-[56px] px-5 max-[279px]:px-3 py-3 text-base rounded-2xl gap-2',
+  md: 'min-h-[48px] px-4 max-[279px]:px-2 py-2.5 text-sm rounded-xl gap-1.5',
+  sm: 'min-h-[36px] px-3 max-[279px]:px-2 py-1.5 text-xs rounded-lg gap-1 tap-44',
 };
 // busy（待っているあいだ）は、disabled にしないで、押しても何もしないだけにする。
 // disabled にするとフォーカスが外れて、キーボードの人は、画面の先頭からやり直しになる。
@@ -57,13 +58,13 @@ export function IconButton({ label, icon: Icon, size = 20, className, ...rest })
 export function Page({ bar, width = 'max-w-3xl', className, children }) {
   return (
     <div className="min-h-full flex flex-col">
-      <div className={cx('flex-1 w-full mx-auto p-4 sm:p-6 animate-in fade-in', width, className)}>{children}</div>
+      <div className={cx('page-body flex-1 w-full mx-auto p-4 sm:p-6 animate-in fade-in', width, className)}>{children}</div>
       {bar && <div className="action-bar sticky bottom-0 z-20 bg-white border-t border-gray-200"><div className={cx('w-full mx-auto px-4 sm:px-6', width)}>{bar}</div></div>}
     </div>
   );
 }
 
-export const Card = ({ className, children, as: Tag = 'section', ...rest }) => <Tag {...rest} className={cx('bg-white p-5 rounded-3xl border border-gray-100 shadow-sm', className)}>{children}</Tag>;
+export const Card = ({ className, children, as: Tag = 'section', ...rest }) => <Tag {...rest} className={cx('bg-white p-5 max-[359px]:p-4 rounded-3xl border border-gray-100 shadow-sm', className)}>{children}</Tag>;
 
 export const Heading = ({ icon: Icon, children, action, className }) => (
   <div className={cx('flex items-center justify-between gap-2 mb-3', className)}>
@@ -177,10 +178,27 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
   );
 }
 
-/** 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。 */
-export const Name = ({ text, className }) => (
-  <span className={cx('words', className)}>{phrases(text, Infinity).map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>)}</span>
-);
+/**
+ * 分けた名前（parts）を、切れ目でだけ折り返すようにして並べる。
+ * 1 行に入らない長い言葉も、終わりのひとまとまりは離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
+ * もっと長く続く所は、どこで切れてもよいことにする（words-long）。
+ */
+export const cutAt = (parts) => parts.map((p, n) => {
+  const [head, tail] = ending(p);
+  const long = head.length > 8 && clusters(head).map((s, k) => (k % 2 ? <span key={k} className="whitespace-nowrap">{s}</span> : s));
+  return <React.Fragment key={n}>{n > 0 && <wbr />}{long ? <span className="words-long">{long}</span> : head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
+});
+/**
+ * 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。
+ * ⚠️ 押すものの中で使う。字を細かく分けるので、見出しや文に使うと、スマホの読み上げが途中でとぎれることがある（見出しは NameTitle、文は NameText）。
+ */
+export const Name = ({ text, className }) => <span className={cx('words', className)}>{cutAt(pieces(text))}</span>;
+
+/** 見出しにする名前。細かく分けた字がひと続きに読まれるよう、見出しそのものにも名前を付けておく。 */
+export const NameTitle = ({ as: Tag = 'h3', text, ...rest }) => <Tag aria-label={text} {...rest}><Name text={text} /></Tag>;
+
+/** 文に置く名前。文には名前を付けられないので、細かく分けた字は目で見る分だけにして、読み上げには、ひと続きの字をわたす。 */
+export const NameText = ({ text }) => <><span className="sr-only">{text}</span><span aria-hidden="true"><Name text={text} /></span></>;
 
 /** 選べる服の 1 マス。selected なら印を付ける。色だけに頼らず、印の形でも分かるようにする。 */
 export function ItemTile({ item, selected = false, note, disabled, onClick, className, tabIndex }) {

@@ -21,9 +21,11 @@ export function Plate({ ids, onRemove, onAdd, head, children }) {
     if (ids.length > count.current) list.current?.scrollTo({ left: list.current.scrollWidth });
     count.current = ids.length;
   }, [ids.length]);
+  // 外したボタンは消えるので、となりの服へフォーカスを移しておく。「服を足す」は、広い画面と、足りなくなったときに消えるので、行き先にしない。
   const remove = (e, id) => {
-    const box = e.currentTarget.closest('li');
-    (box.nextElementSibling?.querySelector('button') || box.previousElementSibling?.querySelector('button') || head.current)?.focus({ preventScroll: true });
+    const all = [...list.current.querySelectorAll('[data-off]')];
+    const at = all.indexOf(e.currentTarget);
+    (all[at + 1] || all[at - 1] || head.current)?.focus({ preventScroll: true });
     onRemove(id);
   };
   const lack = 2 - ids.length;
@@ -39,7 +41,7 @@ export function Plate({ ids, onRemove, onAdd, head, children }) {
           const name = `${item.disposedAt ? '手放した服：' : ''}${item.name}`;
           return (
             <li key={id} className={`shrink-0 ${SIZE}`}>
-              <button type="button" aria-label={`「${name}」を外す`} title="外す" onClick={(e) => remove(e, id)} className="relative block w-full text-left rounded-2xl active:scale-95 transition">
+              <button type="button" data-off aria-label={`「${name}」を外す`} title="外す" onClick={(e) => remove(e, id)} className="relative block w-full text-left rounded-2xl active:scale-95 transition">
                 <Photo src={item.imageUrl} className={`aspect-square w-full rounded-2xl border border-gray-200 ${item.disposedAt ? 'opacity-50 grayscale' : ''}`} />
                 <span className="absolute top-1 right-1 w-6 h-6 rounded-full bg-gray-900 text-white flex items-center justify-center shadow"><X size={14} strokeWidth={3} aria-hidden="true" /></span>
                 <span className="block text-xs text-gray-700 mt-1 truncate lg:whitespace-normal lg:line-clamp-2">{name}</span>

@@ -31,7 +31,7 @@ export const ago = (s, today = ymd()) => {
   if (n === 0) return 'きょう';
   if (n === 1) return 'きのう';
   if (n < 14) return `${n}日前`;
-  if (n < 60) return `${Math.floor(n / 7)}週間前`;
+  if (n < 61) return `${Math.floor(n / 7)}週間前`;
   if (n < 365) return `${Math.floor(n / 30.4)}か月前`;
   return `${Math.floor(n / 365)}年前`;
 };

@@ -5,7 +5,7 @@ import { fullDate } from '../../lib/detail.js';
 import { EMPTY_QUERY } from '../../lib/items.js';
 import { useNav } from '../../nav.jsx';
 import { useReading } from '../../reading.jsx';
-import { Button, Card, IconButton, cx } from '../../ui/index.jsx';
+import { Button, Card, IconButton, NameTitle, cx } from '../../ui/index.jsx';
 import { useTwice } from '../../ui/press.js';
 import { useToast } from '../../ui/toast.jsx';
 import { useActions } from '../../ui/useActions.js';
@@ -113,7 +113,7 @@ export function Top({ item, photos, leave }) {
   return (
     <Card>
       <div className="flex items-start gap-2 -mt-1.5">
-        <h2 tabIndex={-1} data-name className="flex-1 min-w-0 pt-2 text-xl font-bold leading-snug text-gray-900 [word-break:normal] min-[360px]:[word-break:auto-phrase] [overflow-wrap:anywhere] outline-none">{item.name}</h2>
+        <NameTitle as="h2" text={item.name} tabIndex={-1} data-name className="flex-1 min-w-0 pt-2 text-xl font-bold leading-snug text-gray-900 outline-none" />
         {!item.disposedAt && (
           <IconButton label="お気に入り" icon={Heart} aria-pressed={item.favorite} onClick={() => !twice() && patchItem(item.id, { favorite: !item.favorite })}
             className={cx('-mr-2.5', item.favorite ? 'text-red-700 hover:bg-red-50 [&>svg]:fill-current' : 'text-gray-600 hover:bg-gray-100')} />

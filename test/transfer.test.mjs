@@ -4,7 +4,8 @@
 process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBackup, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeBackup } from '../src/lib/makeBackup.js';
 import { tidyCoord, tidyItem } from '../src/lib/items.js';
 import { moveOption, putBack, storeOption, storedOption, strays, whyNot, withOption, withOptions } from '../src/lib/options.js';
 import { addedSince, brief, joinBackups, planImport, tally } from '../src/lib/transfer.js';
@@ -140,6 +141,11 @@ test('いっしょに読んだファイルのうち、あとのファイルで�
   assert.equal(plan(empty, undone).added, '服2着・着た記録1件');
   // 印だけのファイルは、読みこむものが無い。
   assert.throws(() => file({ gone: [mark('x', NOW)] }), /入っていませんでした/);
+  // ほかの端末で消した写真が、この端末にはまだ在る。その印ごと書き出すと、新しい端末に写真が入らない。
+  const photo = { id: 'p1', itemId: 'a', imageUrl: 'data:,', createdAt: 1 };
+  const kept = file({ items: [item('a')], photos: [photo], gone: [mark('p1', NOW - DAY), mark('p2', NOW - DAY)] });
+  assert.deepEqual(kept.gone.map((g) => g.id), ['p2']);
+  assert.equal(plan(empty, kept).added, '服1着・2枚目からの写真1枚');
 });
 
 test('いくつものファイルの候補は、あとのファイルの並びにそろえ、前のファイルにしか無いものは「その他」の上に入る', () => {

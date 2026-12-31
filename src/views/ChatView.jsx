@@ -193,7 +193,7 @@ export default function ChatView({ mode: first }) {
       </div>
       <div role="tabpanel" id="talk" aria-labelledby={`tab-${mode}`} className="flex-1 flex flex-col">
         {/* Tab キーで進んだとき、下の帯や上の切りかえの裏に、選んだボタンが隠れないようにする。 */}
-        <div className="flex-1 p-4 sm:px-6 [&_button]:scroll-mt-24 [&_button]:scroll-mb-40">
+        <div className="page-body flex-1 p-4 sm:px-6 [&_button]:scroll-mt-24 [&_button]:scroll-mb-40">
           <div className={cx(width, 'xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-8')}>
             <div key={mode} className="min-w-0 space-y-5 animate-in fade-in">
               <p className="flex items-start gap-1.5 text-xs text-gray-600 leading-relaxed"><Lock size={14} className="shrink-0 mt-0.5" aria-hidden="true" /><span><span className="inline-block">この端末の中だけで考えます。</span><span className="inline-block">写真も文も、外へは送りません。</span></span></p>

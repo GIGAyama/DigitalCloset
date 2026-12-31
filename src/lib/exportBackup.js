@@ -2,8 +2,8 @@
  * 書き出しのファイルを作って、端末に渡す。
  */
 import { readAll, readAllPhotos } from '../db.js';
-import { makeBackup } from './backup.js';
 import { ymd } from './date.js';
+import { makeBackup } from './makeBackup.js';
 import { storedOption } from './options.js';
 
 const LAST = 'giga_closet_last_backup';

@@ -74,7 +74,7 @@ function Ai() {
         {ready === false && !ai.busy && (
           <>
             <Button kind="tint" icon={Download} full onClick={prepare} className="mt-4">AIの準備をしておく<span className="inline-block">（約50MB）</span></Button>
-            <p className="text-xs text-gray-600 mt-2 leading-relaxed">写真を見るAIは、はじめの1回だけ読みこみがあります。Wi-Fiのある所で済ませておくと、外ですぐに使えます。</p>
+            <p className="text-xs text-gray-600 mt-2 leading-relaxed">写真を見るAIは、はじめの1回だけ読みこみがあります。Wi-{'\u2060'}Fiのある所で済ませておくと、外ですぐに使えます。</p>
           </>
         )}
         <AiStatus ai={ai} label="AIの準備をしています…" className="mt-4" />

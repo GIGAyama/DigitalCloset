@@ -1,5 +1,5 @@
 /**
- * 書き出しと読み込みのファイルの形と、いまの内容との合わせ方。
+ * 書き出しと読み込みのファイルの形と、いまの内容との合わせ方。ファイルを作るのは makeBackup.js。
  *
  *   { app, version, exportedAt, items, wearLogs, coords, notes, wishes, photos, gone, categories, colors }
  *   gone … 消したものの印 { id, at }
@@ -9,11 +9,6 @@
 import { isDay, tidyCoord, tidyItem, tidyLog } from './items.js';
 import { isEmptyNote, tidyNote } from './days.js';
 import { tidyWish } from './wishes.js';
-
-export const makeBackup = (data, at = new Date()) => JSON.stringify({
-  app: 'digital-wardrobe', version: 3, exportedAt: at.toISOString(),
-  counts: { items: data.items.length, wearLogs: data.wearLogs.length, coords: data.coords.length }, ...data,
-});
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const words = (v) => [...new Set(list(v).filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean))];

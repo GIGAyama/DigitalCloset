@@ -17,6 +17,27 @@ const LOOK = {
 };
 const UNDO = '元に戻す';
 const PRESS_MS = 8000;   // 押すものがある知らせを、出しておく長さ
+const ROOM = 7;          // 帯が出ている間に足す余白（rem）。index.css の [data-room] と同じ数
+
+/**
+ * いちばん下まで送った所で帯が出ると、下のボタンが隠れ、それ以上は送れないので、消えるまで押せない。
+ * 帯が出たら、中身の下に余白を足して、帯より上まで送れるようにする。
+ * ⚠️ 帯が消えても、余白の所まで送ってある間は外さない。外すと中身がずれて、押そうとしたものと、ちがうものを押してしまう。
+ */
+const useRoom = (shown) => useEffect(() => {
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  if (shown) root.dataset.room = '';
+  if (shown || !main) return undefined;
+  const tidy = () => {
+    if (!('room' in root.dataset)) return;
+    const left = main.scrollHeight - main.clientHeight - main.scrollTop;
+    if (main.scrollTop <= 0 || left >= ROOM * parseFloat(getComputedStyle(root).fontSize)) delete root.dataset.room;
+  };
+  tidy();
+  main.addEventListener('scroll', tidy, { passive: true });
+  return () => main.removeEventListener('scroll', tidy);
+}, [shown]);
 
 function Band({ toast, onClose, onHold, onRelease }) {
   const [color, Icon] = LOOK[toast.type] || LOOK.info;
@@ -80,6 +101,7 @@ export function ToastProvider({ children }) {
     return () => setToast((t) => (t?.key === key ? null : t));
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+  useRoom(Boolean(toast));
 
   // 知らせは画面の並びの終わりにあるので、キーボードでは、消えるまでに着けない。Ctrl+Z でも戻せるようにして、Tab で探している間は消さない。
   const now = useRef(null);

@@ -5,7 +5,7 @@ process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, EMPTY_QUERY, NONE, filterItems, tidyItem, wearStats } from '../src/lib/items.js';
-import { choiceText, choicesOf, cleared, conditions, looksLost, moveTo, phrases, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn } from '../src/lib/shelf.js';
+import { choiceText, choicesOf, cleared, clusters, conditions, ending, looksLost, moveTo, phrases, pieces, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
 
 const DAY = 86400000;
 const TODAY = '2026-12-31';
@@ -38,10 +38,43 @@ test('名前は、言葉の切れ目で折り返す', () => {
   assert.equal(cut("Levi's 501"), "Levi's 501");
   assert.equal(cut('白のオックスフォードシャツ'), null, '切れ目で切ると 3 行になる');
   assert.equal(cut('ネイビーのテーラードジャケット'), null);
+  assert.equal(cut('白のノースリーブブラウス'), '白の｜ノースリーブ｜ブラウス');
+  assert.equal(cut('名称未設定'), '名称｜未設定', '「名称未設／定」と、1 文字だけを残さない');
   assert.equal(cut(''), '');
   const wide = (name) => phrases(name, 10)?.join('｜') ?? null;
   assert.deepEqual([cut('カーキのマウンテンパーカー'), wide('カーキのマウンテンパーカー'), wide('ネイビーのクルーネックプルオーバーニット')], [null, 'カーキの｜マウンテン｜パーカー', null], '広いカードなら 2 行に入る');
   for (const name of ['母の服（青）', '夏用  帽子 / 紺', 'ｽｰﾂ上下・紺', '\u{1F455}の服', 'むらさき']) assert.equal(phrases(name).join(''), name, '文字が消えたり増えたりしない');
+});
+
+test('2 行に入らない長い名前は、カタカナの中でも読める所で分ける', () => {
+  const cut = (name) => pieces(name).join('｜');
+  assert.equal(cut('白のオックスフォードシャツ'), '白の｜オックス｜フォード｜シャツ');
+  assert.equal(cut('黒のタートルネックニット'), '黒の｜タートル｜ネック｜ニット');
+  assert.equal(cut('紺のウィンドブレーカー'), '紺の｜ウィンド｜ブレーカー');
+  assert.equal(cut('チャコールグレーのカーディガン'), 'チャコール｜グレーの｜カーディガン');
+  assert.equal(cut('エアリズムコットンオーバーサイズTシャツ'), 'エアリズム｜コットン｜オーバー｜サイズ｜Tシャツ');
+  assert.equal(cut('白のハイネックセーター'), '白の｜ハイネック｜セーター', '1 行に入る短い言葉は切らない');
+  assert.equal(cut('White Mountaineering GORE-TEX'), 'White ｜Mountaineering ｜GORE-TEX');
+  for (const word of ['ワンピース', 'カーディガン', 'レースのスカート', 'ウールコート', 'スカート', '長袖', "Levi's 501", ' Nike  Air ', '']) assert.equal(pieces(word).join(''), word, '文字が消えたり増えたりしない');
+  assert.deepEqual([cut('ストライプ'), cut('グレーディング'), cut('プリーツスカート')], ['ストライプ', 'グレーディング', 'プリーツ｜スカート'], '言葉のはじめや、べつの言葉の途中では切らない');
+});
+
+test('途中で折り返す長い言葉は、終わりのひとまとまりを離さない', () => {
+  assert.deepEqual(ending('カーディガン'), ['カーディ', 'ガン']);
+  assert.deepEqual(ending('ジャケット'), ['ジャ', 'ケット'], '「ット」のように、小さい字では始めない');
+  assert.deepEqual(ending('ワンピース'), ['ワン', 'ピース'], '「ー」では始めない');
+  assert.deepEqual(ending('イヤリング'), ['イヤ', 'リング'], '「ン」では始めない');
+  assert.deepEqual(ending('オックスフォード'), ['オックス', 'フォード']);
+  assert.deepEqual([ending('Mountaineering '), ending('JACKET'), ending('GORE-TEX ')], [['Mountaineer', 'ing '], ['JACKET'], ['GORE-TEX ']], '英語は、長い言葉だけ');
+  assert.deepEqual(ending('手放した服：スウェットパンツ'), ['手放した服：スウェット', 'パンツ']);
+  for (const word of ['スウェット', 'シャツ', 'ストライプの', '長袖', 'Tシャツ', "Levi's 501", '']) assert.deepEqual(ending(word), [word], '短い言葉と、カタカナで終わらない言葉は、そのまま');
+});
+
+test('長い言葉のどこで切れても、「ー」や小さい字が行のはじめに来ない', () => {
+  assert.deepEqual(clusters('クリスマスツリーモ'), ['クリスマスツ', 'リー', 'モ']);
+  assert.deepEqual(clusters('ミリタリーチェスター'), ['ミリタ', 'リー', '', 'チェ', 'ス', 'ター', '']);
+  assert.deepEqual(clusters('中学校卒業記念'), ['中学校卒業記念']);
+  for (const word of ['ウォッシャブルジャージー', 'ーッン', 'White', '']) assert.equal(clusters(word).join(''), word, '文字が消えたり増えたりしない');
 });
 
 test('しぼっている条件を言葉にし、1 つずつ外せる', () => {
@@ -139,6 +172,17 @@ test('季節の入っていない服も選べて、1年中着る服は、季節�
     const left = (onlySeason) => filterItems(items, { season, onlySeason, category: 'トップス' }, wears, TODAY).length;
     assert.equal(left(false) - left(true), count({ season, category: 'トップス' }), season);
   }
+});
+
+test('まとめて購入年を入れる窓は、空の服だけを選んでも開ける。はじめの年は、いちばん多い年か、登録した年', () => {
+  const at = (y) => new Date(y, 5, 1).getTime();
+  const year = (purchaseYear, made = 2026) => ({ purchaseYear, createdAt: at(made) });
+  assert.deepEqual(yearsIn([year('2019'), year(''), year('')]), [['', 2], ['2019', 1]], '空の服も数える');
+  assert.equal(yearToStart([year('2019'), year(''), year('')]), '2019');
+  assert.equal(yearToStart([year('2019'), year('2024'), year('2024')]), '2024');
+  assert.equal(yearToStart([year('', 2024)]), '2024', 'どの服も空なら、登録した年');
+  assert.equal(yearToStart([year('', 2024), year('', 2025), year('', 2025)]), '2025');
+  assert.equal(yearToStart([{ purchaseYear: '', createdAt: 0 }]), String(new Date().getFullYear()), '登録した日が分からない服は、ことし');
 });
 
 test('服の記録が消えたように見えるのは、控えがあるのに 1 着も無く、自分で消した印も無いとき', () => {

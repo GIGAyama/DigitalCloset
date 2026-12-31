@@ -6,7 +6,7 @@
  *   - コントラスト比（§2-8）            ┐
  *   - タップ領域 44px（§2-9）            ├ 艦隊共通の scanPage（.claude/skills/giga-measure）
  *   - 横へのはみ出し（§2-1）            ┘
- *   - 位置指定が奪われていないか（このアプリ固有）
+ *   - 位置指定が奪われていないか、貼りつく帯がずれて中身に重なっていないか（このアプリ固有）
  *   - JS エラー / CSP 違反 / 読み込み失敗（§2-13）
  *   - Service Worker の登録・初回リロード（§3-6, §7-5）
  *
@@ -90,11 +90,42 @@ function scanPositions() {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// 上に貼りつく帯が、まだ送っていないうちから、本来の場所より下へずれていないか。
+// ずれると、下の写真やボタンに重なって隠す。色も大きさも正常なので、ほかの計測では見つからない
+// （2026-12-31 に、パソコンの「コーデを作る」で実際に起きた）。
+// 貼りつけるのを一度やめて、場所が変わらなければ正常。
+// ⚠️ ページの中で走るので、この関数の外にあるものを参照しないこと。
+// ---------------------------------------------------------------------------
+function scanShifts() {
+  const out = [];
+  for (const el of document.querySelectorAll('*')) {
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'sticky' || cs.top === 'auto') continue;
+    let box = el.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!box || box.scrollTop > 0) continue;
+    const at = el.getBoundingClientRect().top;
+    const before = el.getAttribute('style');
+    for (const [k, v] of [['position', 'relative'], ['top', '0'], ['bottom', 'auto']]) el.style.setProperty(k, v, 'important');
+    const moved = Math.round(at - el.getBoundingClientRect().top);
+    if (before === null) el.removeAttribute('style'); else el.setAttribute('style', before);
+    if (Math.abs(moved) > 1) {
+      out.push({
+        expected: '元の場所', actual: `${moved}px ずれた所`,
+        cls: String(el.className).slice(0, 100),
+        text: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30),
+      });
+    }
+  }
+  return out;
+}
+
 // 1 画面ぶんを測り、これまでの報告の形（contrast / tap / position）へ写す。
 // checked は「0 件」を信じないための数。何も見ていないのに 0 件、を見分ける。
 async function measureScreen(page) {
   const r = await page.evaluate(scanPage, { tapMinPx: TAP_MIN_PX });
-  const position = await page.evaluate(scanPositions);
+  const position = [...await page.evaluate(scanPositions), ...await page.evaluate(scanShifts)];
   return {
     contrast: r.contrast.map((c) => ({
       text: c.text, color: c.color, bg: c.background, ratio: c.ratio, need: c.required,
@@ -260,7 +291,7 @@ async function main() {
   console.log('コントラスト基準未満:', totals.contrast, '件');
   console.log('タップ44px未満     :', totals.tap, '件');
   console.log('横へのはみ出し     :', totals.wide, '件');
-  console.log('位置指定が奪われた :', totals.position, '件');
+  console.log('位置のまちがい     :', totals.position, '件');
   console.log('JS エラー          :', report.errors.length, '件');
   console.log('CSP 違反           :', report.csp.length, '件');
   console.log('読み込み失敗       :', report.failed.length, '件');

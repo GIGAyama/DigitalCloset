@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { Shirt, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { heard } from '../../lib/coords.js';
-import { Button, Card, Dialog, Field, IconButton, Photo, cx, inputClass } from '../../ui/index.jsx';
+import { Button, Card, Dialog, Field, IconButton, NameText, Photo, cx, inputClass } from '../../ui/index.jsx';
 import { ItemPicker } from '../../ui/ItemPicker.jsx';
 import { Situation, situationNames } from '../../ui/Situation.jsx';
 import { WRAP } from './look.jsx';
@@ -36,7 +36,7 @@ function MainItem({ id, onChange }) {
       {/* 選ぶ前とあとで同じボタンを使う。入れかえると、窓を閉じたあとのフォーカスの戻り先が消える。 */}
       <div ref={box} className={item ? 'flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-gray-50 border border-gray-200' : ''}>
         {item && <Photo src={item.imageUrl} className="shrink-0 w-16 h-16 rounded-xl" />}
-        {item && <p className="flex-1 min-w-24 text-sm font-bold text-gray-900 leading-snug break-words">{item.name}{item.place && <span className="block text-xs font-medium text-gray-700 mt-0.5">{item.place}</span>}</p>}
+        {item && <p className="flex-1 min-w-24 text-sm font-bold text-gray-900 leading-snug"><NameText text={item.name} />{item.place && <span className="block text-xs font-medium text-gray-700 mt-0.5">{item.place}</span>}</p>}
         <div className={item ? 'flex items-center ml-auto' : ''}>
           <Button kind="line" size={item ? 'sm' : 'md'} icon={item ? undefined : Shirt} full={!item} aria-label={item ? '主役の服を変える' : undefined} onClick={() => setPicking(true)}>{item ? '変える' : '主役の服を選ぶ'}</Button>
           {item && <IconButton label="主役の服を外す" icon={X} className="text-gray-600 hover:bg-gray-200" onClick={drop} />}
@@ -63,7 +63,7 @@ export function Conditions({ cond, onChange, onAsk, busy }) {
         <MainItem id={cond.base} onChange={(base) => onChange({ base })} />
         <div className={WRAP}><Situation value={cond.situation} onChange={(situation) => onChange({ situation })} /></div>
         <div>
-          <Field label="ことばで伝える"><textarea rows={2} value={cond.text} onChange={(e) => onChange({ text: e.target.value })} aria-describedby={hint} placeholder="例：赤い服を使いたい、スカートはなし、最高気温8度" className={inputClass} /></Field>
+          <Field label="ことばで伝える"><textarea rows={2} value={cond.text} onChange={(e) => onChange({ text: e.target.value })} aria-describedby={hint} placeholder="例: 赤い服を使いたい、スカートはなし、最高気温8度" className={inputClass} /></Field>
           <p id={hint} className="text-xs text-gray-700 mt-1.5 ml-1 leading-relaxed">{got.length ? <>伝わったこと：<b>{got.join('・')}</b></> : '色・服の種類・場面・気温が伝わります。使わない服は「〜はなし」と書きます。'}</p>
         </div>
       </div>

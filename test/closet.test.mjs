@@ -11,7 +11,8 @@ import { ago, daysBetween, jpDate, shiftDays, yearOf, ymd } from '../src/lib/dat
 import { EMPTY_QUERY, NONE, autoName, costPerWear, countFilters, daysUnworn, fillBlank, filterItems, formErrors, isIdle, moneyByYear, monthlyWears, presetYear, sortItems, tidyCoord, tidyItem, tidyLog, toDay, toPrice, toYear, valuesOf, wearStats } from '../src/lib/items.js';
 import { eventChoices, isEmptyNote, lastTime, lastYear, tidyNote, wornByDay } from '../src/lib/days.js';
 import { isDue, saved, tidyWish } from '../src/lib/wishes.js';
-import { makeBackup, makeCsv, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeCsv, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { makeBackup } from '../src/lib/makeBackup.js';
 import { backTo } from '../src/db.js';
 import { initialJs } from '../scripts/lib/local-checks.mjs';
 
@@ -30,6 +31,8 @@ test('日付は、この端末の時刻で作る（朝 9 時より前でも、�
   assert.equal(jpDate('2025-01-01', '2026-01-01'), '2025年1月1日（水）');
   assert.deepEqual(['2026-12-31', '2026-12-30', '2026-12-20', '2026-12-10', '2026-09-01', '2024-12-01', '2027-01-01'].map((d) => ago(d, '2026-12-31')),
     ['きょう', 'きのう', '11日前', '3週間前', '3か月前', '2年前', 'あした']);
+  // 言い方が変わる境目で、昔のほうが近く聞こえないこと（60日前が「1か月前」と出ていた）
+  assert.deepEqual([13, 14, 60, 61, 364, 365].map((n) => ago(shiftDays('2026-12-31', -n), '2026-12-31')), ['13日前', '2週間前', '8週間前', '2か月前', '11か月前', '1年前']);
 });
 
 test('購入年のはじめの値は、登録した年。書いてある年は変えない', () => {

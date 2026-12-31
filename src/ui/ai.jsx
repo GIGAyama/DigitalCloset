@@ -88,10 +88,10 @@ export const useAi = () => {
   return { ...state, run, stop, clear, answer };
 };
 
-/** はじめの 1 回だけ、AI の部品を読みこんでよいかを聞く窓。 */
+/** はじめの 1 回だけ、AI の部品を読みこんでよいかを聞く窓。\u2060 は見えない字で、「約／50MB」「Wi-／Fi」と、そこで折り返さないように入れる。 */
 export const AskDownload = ({ open, onAnswer }) => (
   <Confirm open={open} title="AIの準備をします" confirmText="読みこむ" cancelText="いまはやめる" onConfirm={() => onAnswer(true)} onCancel={() => onAnswer(false)}
-    message={'はじめの1回だけ、AIの部品（約50MB）を読みこみます。Wi-Fiのある所がおすすめです。\n\n写真は、この端末の中だけで調べます。外へは送りません。'} />
+    message={'はじめの1回だけ、AIの部品（約\u206050MB）を読みこみます。Wi-\u2060Fiのある所がおすすめです。\n\n写真は、この端末の中だけで調べます。外へは送りません。'} />
 );
 
 /** AI の進みぐあいと、失敗の文。useAi() を使う画面に置く。label は、文がまだ無いときに出す。 */

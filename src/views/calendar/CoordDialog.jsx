@@ -4,7 +4,7 @@ import { useCloset } from '../../closet.jsx';
 import { useNav } from '../../nav.jsx';
 import { coordOrder, dressed } from '../../lib/calendar.js';
 import { coordName, wearable } from '../../lib/coords.js';
-import { Button, Dialog, Empty, cx } from '../../ui/index.jsx';
+import { Button, Dialog, Empty, Name, cx } from '../../ui/index.jsx';
 import { Thumb } from './parts.jsx';
 import { wearTitle } from './PickDialog.jsx';
 
@@ -37,9 +37,9 @@ export function CoordDialog({ day, plan, done, onRecord, onClose }) {
                 return (
                   <li key={c.id}>
                     <button type="button" disabled={!ids.length || Boolean(busy)} onClick={() => use(c, ids)} aria-label={`${name}${c.rating ? `、★${c.rating}` : ''}、${ids.length ? `${ids.length}着を入れる` : plan ? '予定ずみ' : '記録ずみ'}`}
-                      className="w-full h-full text-left p-3 rounded-2xl border border-gray-300 bg-white transition hover:bg-gray-50 active:scale-[0.98] disabled:bg-gray-50">
+                      className="w-full h-full flex flex-col text-left p-3 rounded-2xl border border-gray-300 bg-white transition hover:bg-gray-50 active:scale-[0.98] disabled:bg-gray-50">
                       <span className="flex items-start justify-between gap-2">
-                        <span className="min-w-0 text-sm font-bold text-gray-900 leading-snug line-clamp-2">{name}</span>
+                        <Name text={name} className="min-w-0 text-sm font-bold text-gray-900 leading-snug line-clamp-2" />
                         {c.rating > 0 && <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-bold leading-5 text-gray-700"><Star size={14} className="fill-amber-400 text-amber-700" aria-hidden="true" />{c.rating}</span>}
                       </span>
                       <span className="flex flex-wrap gap-1.5 mt-2">

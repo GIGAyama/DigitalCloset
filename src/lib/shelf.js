@@ -2,7 +2,7 @@
  * クローゼットの一覧に関わる計算。画面にもデータベースにも触らないので、そのまま確かめられる。
  */
 import { ago, daysBetween, fromYmd, ymd } from './date.js';
-import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, seasonNow, valuesOf, wearCount, yen } from './items.js';
+import { ALL, EMPTY_QUERY, NONE, SEASONS, costPerWear, filterItems, presetYear, seasonNow, valuesOf, wearCount, yen } from './items.js';
 
 /** 並び順 → カードに出す値。くらべている値を見せないと、並んだわけが分からない。 */
 const SHOWN = {
@@ -22,13 +22,15 @@ export const tileNote = (item, { sort, idle }, wears, today = ymd()) => {
   }
 };
 
-// 言葉の切れ目。ひらがなの後ろと、カタカナ・漢字・英字が入れかわる所。
-const SEAM = /[ぁ-ん](?=[ァ-ヶ一-龠A-Z])|[一-龠々](?=[ァ-ヶ])|[ァ-ヶー](?=[一-龠A-Z])/g;
+// 言葉の切れ目。ひらがなの後ろと、カタカナ・漢字・英字が入れかわる所。漢字だけの「名称未設定」は、よく出るので決めておく。
+const SEAM = /名称(?=未設定)|[ぁ-ん](?=[ァ-ヶ一-龠A-Z])|[一-龠々](?=[ァ-ヶ])|[ァ-ヶー](?=[一-龠A-Z])/g;
 // カタカナの続く名前は、終わりの「〜シャツ」「〜ジャケット」の前でも切れる。
-const WEAR = /^(.*[ァ-ヶー]{2})(シャツ|ニット|セーター|カットソー|スウェット|パーカー|カーディガン|ベスト|ジャケット|コート|ブルゾン|パンツ|スラックス|スカート|ワンピース|シューズ|ブーツ|サンダル|スニーカー|バッグ)$/;
+const WEAR = /^(.*[ァ-ヶー]{2})(シャツ|ブラウス|ニット|セーター|カットソー|スウェット|パーカー|カーディガン|ベスト|ジャケット|コート|ブルゾン|パンツ|スラックス|デニム|スカート|ワンピース|シューズ|ブーツ|サンダル|スニーカー|ローファー|キャップ|ハット|マフラー|ベルト|バッグ|ポーチ)$/;
+// カタカナの長い言葉の中で、切っても読める所。「タートル／ネック」「オックス／フォード」「チャコール／グレーの」の前。
+const JOINT = /([ァ-ヶー]{2})(?=(?:ネック|タートル|クルー|カラー|スリーブ|ショルダー|フォード|サッカー|サイズ|シルエット|フィット|オーバー|オール|アップ|ダウン|ブレーカー|サック|チェック|ボーダー|ストライプ|プリント|プリーツ|フレア|レース|コットン|リネン|ウール|レザー|フリース|ストレッチ|ブレンド|ワイド|スキニー|ストレート|ロング|ショート|ハーフ|グレー|ブルー|グリーン|ピンク|ブラウン|ベージュ|ネイビー|イエロー|レッド|パープル)(?![ァィゥェォッャュョヮーン]))/g;
 /**
  * 名前を、読みやすい切れ目で分ける。「グリーンの長／袖カットソー」ではなく「グリーンの／長袖カットソー」と折り返すため。
- * 切れ目だけで折り返すと 2 行に入らない名前は null（どこで切れてもよい）。
+ * 切れ目だけで折り返すと 2 行に入らない名前は null（もっと細かく分ける pieces を使う）。
  *   line … カードの 1 行に入る文字の数。8 は、いちばん狭い画面のとき。Infinity なら、いつも分けて返す
  */
 export const phrases = (name, line = 8) => {
@@ -42,6 +44,19 @@ export const phrases = (name, line = 8) => {
   }
   return lines <= 2 ? parts : null;
 };
+/** もっと細かく分けたもの。言葉の切れ目だけでは 2 行に入らない名前や、せまい所に出す名前で使う。1 行に入る短い言葉（5 文字まで）は切らない。 */
+export const pieces = (name) => phrases(name, Infinity).flatMap((p) => (p.length > 5 ? p.replace(JOINT, '$1\u200b').replace(/ +/g, '$&\u200b').split('\u200b').filter(Boolean) : [p]));
+/**
+ * それでも 1 行に入らない言葉を、終わりの 2〜4 文字と、その前に分ける。途中で折り返すしかないときに、
+ * 「カーディガ／ン」と 1 文字だけを残したり、「サロペ／ット」「ワンピ／ース」と、行のはじめに来ない字で始めたりしないため。
+ * 英語の長い言葉は、終わりの 3 文字を離さない（「Mountaineer／ing」）。
+ */
+export const ending = (word) => (word.match(/^(.*[ァ-ヶー]{2})((?![ァィゥェォッャュョヮーン])[ァ-ヶー]{2,4})$/) || word.match(/^(.*[A-Za-z]{5})([A-Za-z]{3} *)$/))?.slice(1) || [word];
+/**
+ * もっと長い言葉は、どこで切れてもよいが、行のはじめに来てはいけない字（ー・小さい字・ン）だけは、前の字から離さない。
+ * ブラウザにまかせると、Safari では「クリスマスツリ／ー」と離れる。[そのまま, ひとまとまり, そのまま, …] と、かわりばんこに返す。
+ */
+export const clusters = (word) => word.split(/([^ァィゥェォッャュョヮーン][ァィゥェォッャュョヮーン]+)/);
 
 // --- しぼりこみ -------------------------------------------------------------
 const KEYS = ['category', 'color', 'season', 'place', 'year', 'brand'];
@@ -124,6 +139,18 @@ export const moveTo = (key, at, count, cols) => {
     case 'End': return count - 1;
     default: return at;
   }
+};
+
+/** 購入年を、多い順に [年, 着数] で。まだ入っていない服は '' に数える（countBy は、空のものを数えない）。 */
+export const yearsIn = (items, yearIn = (i) => i.purchaseYear) => {
+  const count = new Map();
+  for (const y of items.map(yearIn)) count.set(y, (count.get(y) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]);
+};
+/** まとめて購入年を入れるときの、はじめの年。いちばん多い年。どの服も空なら、登録したときと同じく、登録した年。 */
+export const yearToStart = (items) => {
+  const [year] = yearsIn(items).find(([y]) => y) || yearsIn(items, (i) => presetYear('', i.createdAt || undefined))[0];
+  return year;
 };
 
 /** まとめて変える前の値。「元に戻す」で、そのまま patchItems に渡す。 */

@@ -93,6 +93,8 @@ textarea { word-break: normal; }
 :root[data-bar="chat"] { --bar: 150px; }
 @media (min-width: 640px) { :root[data-bar="nav"] { --bar: 20px; } }
 .toast-area { bottom: calc(var(--bar) + var(--safe-b)); }
+/* 帯が出ている間は、中身を多めに送れるようにする。付け外しは ui/toast.jsx。設定では、いちばん下にある規約への行き先の、さらに下へ足す。 */
+:root[data-room] main:not(:has(> .page-end)) .page-body, :root[data-room] .page-end { padding-bottom: 7rem !important; }
 /* 窓が開いている間は、上に出す。下のままだと、背の低い画面で、窓の下のボタンに重なって押せない。
    大きい写真（題の無い窓）では、上に「閉じる」があるので、そのままにする。 */
 :root:has([aria-modal="true"][aria-labelledby]) .toast-area { top: calc(12px + var(--safe-t)); bottom: auto; }
@@ -141,6 +143,7 @@ main:has(.action-bar) { scroll-padding-bottom: 6rem; }
   /* 服の名前（ui の Name）。印を入れた切れ目で折り返し、1 行に入らない長い言葉だけを、途中で折り返す。
      auto-phrase の分かる端末では、それが見つけた切れ目でも折り返す。 */
   .words { word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .words-long { word-break: normal; word-break: auto-phrase; }
 
   /* 服の写真を並べるます目。スマホでは 2 列、広い画面では入るだけ並べる。 */
   .tile-grid {
@@ -236,6 +239,8 @@ label.tap-44-label {
     border: 2px solid ButtonText;
   }
   .fc-outline { border: 1px solid CanvasText; }
+  /* outline-none の中身は「透明の線」。この表示では色が付いて、いつも枠があるように見える。フォーカスのあるときだけにする。 */
+  .outline-none:not(:focus) { outline: none; }
   /* 選んでいるものは、いつもは地の色で見せている。色が消えるので、枠の太さと色で分かるようにする。 */
   [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] {
     border: 3px solid Highlight;

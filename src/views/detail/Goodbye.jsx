@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PackageOpen, Trash2 } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { HOWS, lostWith } from '../../lib/detail.js';
-import { Button, Card, Chips, Confirm, Dialog, Heading, Photo } from '../../ui/index.jsx';
+import { Button, Card, Chips, Confirm, Dialog, Heading, NameText, Photo } from '../../ui/index.jsx';
 import { useTwice } from '../../ui/press.js';
 import { useToast } from '../../ui/toast.jsx';
 import { useActions } from '../../ui/useActions.js';
@@ -11,7 +11,7 @@ import { useActions } from '../../ui/useActions.js';
 const Which = ({ item }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     <Photo src={item.imageUrl} className="shrink-0 w-16 h-16 short:w-12 short:h-12 rounded-xl" />
-    <p className="flex-[1_1_7rem] min-w-0 font-bold text-gray-900 leading-snug [overflow-wrap:anywhere]">{item.name}</p>
+    <p className="flex-[1_1_7rem] min-w-0 font-bold text-gray-900 leading-snug"><NameText text={item.name} /></p>
   </div>
 );
 
