@@ -19,6 +19,12 @@ const APP_VERSION = 'dev'; /* __APP_VERSION__ */
 const CACHE_STATIC = CACHE_PREFIX + 'static-' + APP_VERSION;
 const CACHE_RUNTIME = CACHE_PREFIX + 'runtime-' + APP_VERSION;
 
+// AI の部品（約 45MB）だけは、アプリの版と切りはなして取っておく。
+// 版ごとに捨てると、アプリを少し直すたびに全員が 45MB を読み直すことになる。
+// 名前に中身の印が入っているので、替わったときは別の名前になる。
+const CACHE_AI = CACHE_PREFIX + 'ai';
+const AI_FILES = []; /* __AI_FILES__ */
+
 const PRECACHE_URLS = ['./', './index.html', './offline.html']; /* __PRECACHE_URLS__ */
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
@@ -35,8 +41,12 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();
   await Promise.all(keys
-    .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_STATIC && k !== CACHE_RUNTIME)
+    .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_STATIC && k !== CACHE_RUNTIME && k !== CACHE_AI)
     .map((k) => caches.delete(k)));            // ← 自アプリ分だけ削除
+  // もう使わない AI の部品だけを片づける
+  const ai = await caches.open(CACHE_AI);
+  const wanted = AI_FILES.map((f) => new URL(f, self.registration.scope).href);
+  await Promise.all((await ai.keys()).filter((r) => !wanted.includes(r.url)).map((r) => ai.delete(r)));
   await self.clients.claim();
 })()));
 
@@ -45,8 +55,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // AI の中継は決してキャッシュしない。
-  // 古い応答を返すと「昨日と同じ提案しか出ない」ことになる。
+  // 外の宛先には関わらない（このアプリは外へ通信しない）
   if (url.origin !== location.origin) return;
 
   // 画面遷移は network-first。更新をすぐ届け、圏外なら手元の控えを出す
@@ -68,7 +77,9 @@ self.addEventListener('fetch', (e) => {
     // エラー応答や opaque を溜め込まない
     if (res && res.ok && res.type === 'basic') {
       const copy = res.clone();
-      caches.open(CACHE_RUNTIME).then((c) => c.put(req, copy));
+      const isAi = url.pathname.startsWith(new URL('ai/', self.registration.scope).pathname);
+      // 空きが足りずに控えられなくても、いまの画面は動く
+      e.waitUntil(caches.open(isAi ? CACHE_AI : CACHE_RUNTIME).then((c) => c.put(req, copy)).catch(() => {}));
     }
     return res;
   }).catch(() => caches.match('./offline.html'))));

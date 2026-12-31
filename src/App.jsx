@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { onUpdateAvailable, isStandalone, isIos } from './pwa.js';
-import { AI_READY, MAX_AI_IMAGES, analyzeImages, askChat, askStylist, askStopper, askReverse } from './ai.js';
+import { GREETING, MAX_AI_IMAGES, analyzeImages, askChat, askStylist, askStopper, askReverse, onAiProgress } from './ai.js';
 import { 
   Camera, ImagePlus, Settings, X, Download, Upload, 
   ChevronLeft, Trash2, Info, Loader2, Sparkles, 
@@ -177,7 +177,13 @@ function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfi
 // ============================================================================
 // 4. Main React Application
 // ============================================================================
-const AI_NOT_READY = 'AIの機能は、いま準備中です';
+// AI の準備や見くらべの進みぐあい。はじめの 1 回は数十秒かかることがあるので、
+// 止まっているのか進んでいるのかを、必ず言葉で見せる。
+function useAiProgress() {
+  const [text, setText] = useState('');
+  useEffect(() => onAiProgress(setText), []);
+  return text;
+}
 
 export default function App() {
   const [items, setItems] = useState([]);
@@ -206,9 +212,7 @@ export default function App() {
 
   // 利用者が自分のキーを入れていた頃の控えを片づける。
   // もう使わない秘密の文字列を、端末に残したままにしない。
-  // 「準備中」の版では消さない。代わりが動く前に消すと、取り返しがつかない。
   useEffect(() => {
-    if (!AI_READY) return;
     localStorage.removeItem('giga_closet_api_key');
     localStorage.removeItem('giga_closet_gemini_model');
   }, []);
@@ -325,7 +329,6 @@ export default function App() {
             <div className="flex items-center gap-1.5">
               <button 
                 onClick={() => {
-                  if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
                   setActiveView('chat');
                 }}
                 className="tap-44 p-2.5 rounded-full hover:bg-gray-100 active:bg-gray-200 text-gray-600 transition-all active:scale-95 focus:outline-none"
@@ -353,7 +356,6 @@ export default function App() {
                   items={activeItems} isLoading={isLoading} 
                   onItemClick={(item) => { setSelectedItem(item); setActiveView('detail'); }} 
                   onOpenAiStylist={(id) => {
-                    if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
                     setAiStylistTargetId(id);
                     setActiveTab('coord');
                   }}
@@ -683,6 +685,7 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
   const [aiAnalysisFiles, setAiAnalysisFiles] = useState([]);
   const [aiAnalysisPreviews, setAiAnalysisPreviews] = useState([]);
   const [isAiProcessing, setIsAiProcessing] = useState(false);
+  const aiProgress = useAiProgress();
   const fileInputRef = useRef(null);
   const aiFileInputRef = useRef(null);
 
@@ -723,8 +726,6 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
     // Use uploaded AI photos if available, otherwise use the current item image
     const hasAiPhotos = aiAnalysisFiles.length > 0;
     if (!hasAiPhotos && !formData.imageUrl) return;
-    if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
-
     setIsAiProcessing(true);
     try {
       let images;
@@ -774,10 +775,9 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
         </div>
 
         {/* AI Re-analysis Section */}
-        {AI_READY && (
           <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-3xl border border-blue-100 shadow-sm space-y-4">
             <h4 className="font-bold text-blue-900 text-sm flex items-center gap-1.5"><Sparkles size={16} className="text-blue-600"/> AIで情報を再解析</h4>
-            <p className="text-[11px] text-blue-700/70 leading-relaxed">新しい写真を追加するとより正確に解析できます。写真なしの場合は現在の画像で解析します。押すと、写真がAIに送られます。</p>
+            <p className="text-[11px] text-blue-700/70 leading-relaxed">新しい写真を追加するとより正確に解析できます。写真なしの場合は現在の画像で解析します。写真はこの端末の外へ出ません。</p>
 
             {aiAnalysisPreviews.length > 0 && (
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -808,8 +808,8 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
               </button>
             </div>
             <input type="file" ref={aiFileInputRef} accept="image/*" multiple className="hidden" onChange={handleAiFileChange} />
+            {isAiProcessing && aiProgress && <p role="status" className="text-xs text-blue-900 text-center">{aiProgress}</p>}
           </div>
-        )}
 
         <ItemForm formData={formData} onChange={setFormData} onSeasonsChange={(s) => setFormData({...formData, seasons: s})} customCategories={customCategories} customColors={customColors} idPrefix="edit" />
         <button
@@ -1167,7 +1167,7 @@ function CoordView({ items, coords, setCoords, showToast, initialAiTargetId, cle
       <div className="flex justify-between items-center mb-5">
         <h2 className="font-bold text-gray-900">マイコーデ ({coords.length})</h2>
         <div className="flex gap-2">
-          <button onClick={() => { if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; } setIsAiMode(true); }} className="tap-44 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Sparkles size={14}/>AI提案</button>
+          <button onClick={() => { setIsAiMode(true); }} className="tap-44 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Sparkles size={14}/>AI提案</button>
           <button onClick={() => setIsCreating(true)} className="tap-44 text-[11px] font-bold text-white bg-gray-900 hover:bg-gray-800 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Plus size={14}/>新規作成</button>
         </div>
       </div>
@@ -1220,7 +1220,7 @@ function AiStylistView({ items, coords, setCoords, showToast, onClose, initialBa
     setIsLoading(true);
     try {
       const baseItem = items.find(i => i.id === baseItemId);
-      const results = await askStylist(baseItem, requestText, items);
+      const results = await askStylist(baseItem, requestText, items, coords);
       const validResults = results.filter(s => s.itemIds.length >= 2);
       if (validResults.length === 0) showToast('条件に合う提案が見つかりませんでした。', 'error');
       else setSuggestions(validResults);
@@ -1425,8 +1425,9 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
+  const aiProgress = useAiProgress();
   const [step, setStep] = useState(1); // 1=photo, 2=processing, 3=review
-  const [isManual, setIsManual] = useState(!AI_READY);
+  const [isManual, setIsManual] = useState(false);
   const [formData, setFormData] = useState({ name: '', category: '', color: '', brand: '', price: '', purchaseYear: '', memo: '', seasons: [], material: '', coordinate: '', advice: '' });
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -1438,7 +1439,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
     const newPreviews = [...previews, ...selected.map(f => URL.createObjectURL(f))];
     setFiles(newFiles);
     setPreviews(newPreviews);
-    setIsManual(!AI_READY);
+    setIsManual(false);
     e.target.value = '';
   };
 
@@ -1449,7 +1450,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
   };
 
   const processImage = async () => {
-    if (files.length === 0 || !AI_READY) return;
+    if (files.length === 0) return;
     setIsProcessing(true); setStep(2);
     try {
       const compressedImages = await Promise.all(files.map(f => compressImage(f)));
@@ -1507,7 +1508,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
                   <span className="text-[11px] font-bold">写真を追加</span>
                 </button>
               </div>
-              <p className="text-[11px] text-gray-500 text-center">{AI_READY ? `タグやブランドロゴの写真も足すと、AIの読み取りが正確になります（${MAX_AI_IMAGES}枚まで読み取ります）。「AIで解析」を押すと、写真がAIに送られます` : '1枚目が一覧に出る写真になります'}</p>
+              <p className="text-[11px] text-gray-500 text-center">{`服だけを真ん中に大きく写すと、AIの読み取りが正確になります（1枚目がメイン、${MAX_AI_IMAGES}枚まで）。写真はこの端末の外へ出ません`}</p>
 
               {!isManual ? (
                 <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
@@ -1519,7 +1520,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
                   <h3 className="font-extrabold text-gray-900 border-b border-gray-100 pb-3 text-lg">手動入力</h3>
                   <ItemForm formData={formData} onChange={setFormData} onSeasonsChange={(s) => setFormData({...formData, seasons: s})} customCategories={customCategories} customColors={customColors} idPrefix="add" />
                   <div className="flex gap-3 pt-2">
-                    {AI_READY && <button onClick={() => setIsManual(false)} className="flex-1 py-3.5 bg-gray-100 text-gray-700 rounded-xl font-bold active:scale-95 transition-all">戻る</button>}
+                    <button onClick={() => setIsManual(false)} className="flex-1 py-3.5 bg-gray-100 text-gray-700 rounded-xl font-bold active:scale-95 transition-all">戻る</button>
                     <button onClick={handleSave} disabled={isProcessing || !formData.name.trim()} className="flex-[2] py-3.5 bg-gray-900 text-white rounded-xl font-bold active:scale-95 disabled:opacity-50 transition-all flex justify-center items-center gap-1.5 shadow-sm"><Save size={18}/> 保存する</button>
                   </div>
                 </div>
@@ -1531,7 +1532,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
         </div>
       )}
       {step === 2 && (
-        <div className="flex flex-col items-center justify-center py-32"><div className="relative w-24 h-24 mb-8"><div className="absolute inset-0 border-4 border-gray-100 rounded-full"></div><div className="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div><div className="absolute inset-0 flex items-center justify-center text-blue-600"><Sparkles size={32} className="animate-pulse" /></div></div><h3 className="text-xl font-extrabold text-gray-900 mb-2">AIが解析中...</h3><p className="text-sm text-gray-500">{files.length > 1 ? `${files.length}枚の写真を解析しています` : '色や素材を判定しています'}</p></div>
+        <div className="flex flex-col items-center justify-center py-32"><div className="relative w-24 h-24 mb-8"><div className="absolute inset-0 border-4 border-gray-100 rounded-full"></div><div className="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div><div className="absolute inset-0 flex items-center justify-center text-blue-600"><Sparkles size={32} className="animate-pulse" /></div></div><h3 className="text-xl font-extrabold text-gray-900 mb-2">AIが解析中...</h3><p role="status" className="text-sm text-gray-600 text-center">{aiProgress || (files.length > 1 ? `${files.length}枚の写真を解析しています` : '種類や色を判定しています')}</p></div>
       )}
       {step === 3 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
@@ -1689,16 +1690,13 @@ function SettingsView({ customCategories, setCustomCategories, customColors, set
 
       <section className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
         <h3 className="font-bold mb-3 flex items-center gap-2 text-gray-800"><Sparkles size={18} className="text-purple-500" aria-hidden="true"/> AIの機能について</h3>
-        {AI_READY ? (
-          <ul className="text-xs text-gray-600 leading-relaxed space-y-2 list-disc pl-4">
-            <li>登録も準備もいりません。無料で使えます。</li>
-            <li>AIのボタンを押したときだけ、その写真や質問と、手持ちの服の一覧（名前・カテゴリ・色・季節・好きなコーデ）がAIに送られます。人の顔や名前が写った写真は使わないでください。</li>
-            <li>1日に使える回数は、みんなで分け合っています。使いきった日は、次の朝9時から使えます。</li>
-            <li>AIはまちがえることがあります。内容を確かめてから保存してください。</li>
-          </ul>
-        ) : (
-          <p className="text-xs text-gray-600 leading-relaxed">{AI_NOT_READY}。服の登録や記録は、いつもどおり使えます。</p>
-        )}
+        <ul className="text-xs text-gray-600 leading-relaxed space-y-2 list-disc pl-4">
+          <li>登録も準備もいりません。無料で、何回でも使えます。</li>
+          <li>AIはこの端末の中で動きます。写真も質問も、外へは送られません。</li>
+          <li>写真を使う機能は、はじめの1回だけAIの読みこみ（約45MB）があります。Wi-Fiのある所で使いはじめてください。そのあとは圏外でも使えます。</li>
+          <li>ブランド名・値段・購入年は、写真からは読み取れません。手で入力してください。</li>
+          <li>AIはまちがえることがあります。内容を確かめてから保存してください。</li>
+        </ul>
       </section>
 
       <section className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm space-y-5">
@@ -1795,11 +1793,12 @@ function SettingsView({ customCategories, setCustomCategories, customColors, set
 
 // ==================== AIChat View ====================
 function AIChatView({ items, coords, setCoords, showToast }) {
-  const [messages, setMessages] = useState([{ role: 'model', text: 'こんにちは！あなたの専属スタイリストです。手持ちのアイテムを使ったコーデの提案や、買い足すべきアイテムのアドバイスなど、何でも聞いてください。\n\n「買わないストッパー」や「逆引きコーデ」も下のボタンから使えますよ！' }]);
+  const [messages, setMessages] = useState([{ role: 'model', text: GREETING }]);
   const [input, setInput] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chatMode, setChatMode] = useState('normal'); // 'normal' | 'stopper' | 'reverse'
+  const aiProgress = useAiProgress();
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -1823,7 +1822,7 @@ function AIChatView({ items, coords, setCoords, showToast }) {
   };
 
   const handleSend = async () => {
-    if ((!input.trim() && !selectedImage) || !AI_READY) return;
+    if ((!input.trim() && !selectedImage) ) return;
     if ((chatMode === 'stopper' || chatMode === 'reverse') && !selectedImage) {
       showToast('このモードでは対象となる画像の添付が必須です', 'error');
       return;
@@ -1906,6 +1905,7 @@ function AIChatView({ items, coords, setCoords, showToast }) {
           <div className="flex justify-start">
             <div className="bg-white border border-gray-100 shadow-sm p-4 rounded-3xl rounded-tl-sm">
               <Loader2 className="animate-spin text-blue-500" size={20} />
+              {aiProgress && <p role="status" className="text-xs text-gray-600 mt-2">{aiProgress}</p>}
             </div>
           </div>
         )}

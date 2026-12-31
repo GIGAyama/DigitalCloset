@@ -7,6 +7,8 @@
     "maxFileBytes": 409600,
     "maxInitialJsBytes": 307200,
     "maxTotalAssetBytes": 1048576,
+    "//maxAiAssetBytes": "AI の部品（ai/ の中）は、AI をはじめて使うときにだけ読むので、初回の総アセットとは分けて数える。40 人が一度に使い始めると、この 40 倍が回線を通る。",
+    "maxAiAssetBytes": 50331648,
     "maxPhotoBytes": 153600,
     "maxPwaIcon512Bytes": 61440,
     "maxFaviconBytes": 30720

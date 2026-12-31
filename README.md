@@ -32,20 +32,26 @@
 
 ### AI を使う機能
 
-**だれでも、キーの入力も登録もなしに、無料で使えます。**
-モデルは Cloudflare Workers AI の `gemma-4-26b-a4b-it` で、`worker/` の中継を通して呼びます。
-公開のしかた・費用・1 日に使える回数は **[worker/README.md](./worker/README.md)**。
+**だれでも、キーの入力も登録もなしに、無料で、何回でも使えます。**
+AI は使っている端末の中で動き、写真も質問も外へ出ません。サーバーも API も使いません。
+
+- **写真を見る部分** … 画像を見分ける小さな AI（TinyCLIP を 4 ビットに縮めたもの、約 31MB）を、
+  ブラウザの WebAssembly で動かす。GPU は要らない
+- **答えを作る部分** … 見た結果と手持ちの服から、色の相性・季節・場面の決まりごとで組み立てる。
+  **文章を自由に作る LLM ではない。**決まりごとに無い質問には、答えられないと返す
+
+正答率・作り直し方・LLM を使わない理由は **[docs/ai-model.md](./docs/ai-model.md)**。
 
 | 機能 | どこから | 何をするか |
 |---|---|---|
-| 写真の読み取り | アイテム追加／編集の「AIで解析」 | 名前・カテゴリ・色・季節・素材・ブランド・推定価格・購入年・コーデ提案・お手入れを埋める。4 枚までまとめて渡せる（タグやロゴの写真を足すと精度が上がる） |
+| 写真の読み取り | アイテム追加／編集の「AIで解析」 | 名前・カテゴリ・色・季節・合わせやすい色・お手入れを埋める。素材は見た目で分かるものだけ。ブランド・価格・購入年は読めないので触らない。4 枚までまとめて渡せる |
 | AI スタイリスト | コーデの「AI提案」／一覧のカード右上の ✨ | 基準にする1着と要望を渡すと、**手持ちの服だけ**を使ったコーデを最大3通り提案する。そのままマイコーデに保存できる |
-| 相談 | クローゼット右上の吹き出し → 💬 | 手持ちと★4以上のコーデを踏まえて質問に答える。画像も添えられる |
+| 相談 | クローゼット右上の吹き出し → 💬 | コーデの提案・枚数の確認・似た服・足りない服・色合わせ・手入れに答える。画像も添えられる |
 | 買わないストッパー | 同 → 🛑 | 買おうか迷っている服の写真を渡すと、手持ちと突き合わせて辛口に判定する（画像が必須） |
 | 逆引きコーデ | 同 → 🔍 | 憧れのスナップ写真を渡すと、手持ちで再現できる組み合わせを出す（画像が必須） |
 
 読み取りも提案も、**確認してから保存する**形にしてあります。
-自動では保存されません。AI が返した番号のうち手元の服に無いものは、保存前に落としています。
+自動では保存されません。
 
 ---
 
@@ -53,19 +59,16 @@
 
 GIGA Standard v5 の **B型**（Vite + React、静的サイト）です。
 データを預かるサーバーを持ちません。**データはすべて使っている端末の中だけ**にあります。
-AI の機能だけは、何も保存しない中継（`worker/`）を通します。
 
 | もの | 置き場所 | 外に出るか |
 |---|---|---|
-| 服の写真・登録内容・コーデ・着用記録 | ブラウザの IndexedDB（`GigaClosetDB` v2 / `items`・`wear_logs`・`coordinates`） | AI のボタンを押したときだけ、要るぶんが出る |
-| カテゴリ・色の候補 | `localStorage['giga_closet_custom_categories' / 'giga_closet_custom_colors']` | 写真の読み取りのときだけ出る |
+| 服の写真・登録内容・コーデ・着用記録 | ブラウザの IndexedDB（`GigaClosetDB` v2 / `items`・`wear_logs`・`coordinates`） | 出ない |
+| カテゴリ・色の候補 | `localStorage['giga_closet_custom_categories' / 'giga_closet_custom_colors']` | 出ない |
+| 写真を見た結果の控え（作り直せるもの） | ブラウザの IndexedDB（`GigaClosetAI`） | 出ない。書き出しにも含めない |
+| AI の部品（約 45MB） | Cache Storage（`digital-closet-ai`） | はじめて写真の AI を使うときに、自分のサイトから読む |
 
 写真は取り込んだ時点で**長辺 800px・JPEG 品質 0.7 に縮めて** data URL で持ちます。
 元の大きさのままは保存しません。
-
-中継の URL は **`ai.config.json` の 1 か所**に書きます。画面のコードと CSP の
-`connect-src` の両方が、ビルドのときにここから作られます。
-空のあいだは、AI の機能だけが「準備中」になります。
 
 ### 構成
 
@@ -75,7 +78,15 @@ vite.config.js              base は /DigitalCloset/（GitHub Pages のサブパ
 src/
   main.jsx                  入口。Service Worker の登録もここ（React の外側）
   App.jsx                   本体（画面はすべてこの中）
-  ai.js                     AI の中継の呼び出し口
+  ai.js                     AI の機能の呼び出し口
+  ai/
+    vision.js               写真を見る AI の窓口（切り出し・進みぐあい・手持ちの控え）
+    vision.worker.js        写真を見る AI の本体（Worker の中で動く）
+    color.js                色を決める
+    catalog.js              服の種類ごとの知識（呼び名・季節・手入れ）
+    style.js                コーデを組み立てて、理由を書く
+    advice.js               相談・ストッパー・逆引き・登録内容の文を作る
+    labels.json model.json  種類の見分けに使う数値と、重みのファイルの印
   pwa.js                    Service Worker の登録と更新の案内
   index.css                 Part I §2 の土台（dvh / safe-area / clamp / tap-44 ほか）
 public/
@@ -85,8 +96,7 @@ public/
   install-hook.js           beforeinstallprompt の捕捉（インラインにしない）
   icons/                    192 / 512 / maskable ×2 / apple-touch-icon
   favicon.png               生成物
-ai.config.json              AI の中継の URL（CSP もここから作る）
-worker/                     AI の中継（Cloudflare Workers）。画面とは別に公開される
+  ai/                       AI の重みとライセンス
 tools/
   src-icon.png              アイコンの原本。全サイズはここ1枚から作られる
   build-icons.mjs           アイコン生成＋セーフゾーンの画素計測
@@ -94,6 +104,8 @@ tools/
   measure.mjs               実ブラウザでコントラスト・タップ領域・横スクロールを測る
   measure-pwa.mjs           PWA の挙動を測る（サーバーを止めて圏外を作る）
   measure-csp.mjs           CSP が本当に効いているかを確かめる
+  ai-model/                 AI の重みと labels.json を作り直す（Python）
+test/                       AI の答え方と、重みのファイルの確かめ
 scripts/
   check-project.mjs         品質ゲート（CI と同じもの）
   lib/giga-v5-checks.mjs    Part I の静的検査
@@ -114,6 +126,7 @@ ROLLOUT.md                  導入したときの記録
 |---|---|
 | `src/**` `index.html` `public/sw.js` `public/manifest.webmanifest` `tools/**` | **ここを直す** |
 | `public/icons/**` `public/favicon.png` | **手で編集しない**（`npm run icons` の生成物） |
+| `public/ai/*.onnx` `src/ai/labels.json` | **手で編集しない**（`tools/ai-model/` の生成物。作り方は `docs/ai-model.md`） |
 | `dist/**` | **手で編集しない**（`npm run build` の生成物） |
 
 **アイコンの原本は `tools/src-icon.png` の1枚だけ**です。
@@ -134,7 +147,7 @@ npm run icons      # tools/src-icon.png から全サイズを作り直す
 ### 出す前に通すもの
 
 ```bash
-npm test               # AI の中継の受けこたえ
+npm test               # AI の答え方と、重みのファイル
 npm run build
 npm run check          # 品質ゲート（CI と同じもの）
 npm run verify-gate    # 検査そのものが働いていることを確かめる
@@ -194,7 +207,7 @@ npm run measure:csp                     # 同上
 **`'unsafe-inline'` を足して解決してはいけません。**それでは入れた意味がほとんど無くなります。
 インラインの `<script>` と `onclick=` は使えないので、外部ファイルと `addEventListener` にします。
 
-`connect-src` は `'self'` と AI の中継（`ai.config.json` の URL）だけです。
+`connect-src` は `'self'` だけです。AI も端末の中で動くので、外の宛先は 1 つもありません。
 別の宛先へ問い合わせる機能を足すときは、ここも足さないと**黙って止まります**。
 
 `frame-ancestors` は `<meta>` では無視されるので書いていません。
@@ -221,7 +234,11 @@ React の `useEffect` に移すと、effect が走る時点で `load` はもう�
   ホーム画面に追加しておくと消えにくくなります。
   服の写真そのものは IndexedDB にあるため対象外ですが、
   大事な記録は書き出しておくのが安全です
-- AI の機能は、無料の枠を全利用者で分け合います。使いきると、次の朝 9 時まで使えません
+- 写真の AI は、はじめて使うときに約 45MB を読みます。40 人が同時に使いはじめると約 1.8GB です。
+  一度読めば、アプリを更新しても読み直しません
+- GitHub Pages の通信量の目安は月 100GB です。新しく AI を使う人が月に 2,000 人を超えるころに見直しが要ります
+- 写真の AI は WebAssembly の SIMD に対応したブラウザが要ります（iOS は 16.4 から）。
+  対応していない端末では、写真の AI だけが使えません
 
 ---
 

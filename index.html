@@ -18,9 +18,9 @@
     style-src に 'unsafe-inline' があるのは、React が style 属性で
     幅や高さを渡す箇所があるため。style 属性は 'unsafe-inline' でしか許可できない。
 
-    connect-src は AI の中継（worker/）の宛先だけを許す。
-    __AI_ORIGIN__ はビルドのときに ai.config.json の URL へ置きかわる。
-    ここは利用者が URL を入力する作りではないので、列挙しきれる。
+    connect-src は自分のサイトだけ。AI も端末の中で動くので、外の宛先は 1 つも要らない。
+    AI の WebAssembly は Worker の中で動かす。Worker にはこの CSP がかからないので、
+    script-src に 'wasm-unsafe-eval' を足さずに済んでいる。
     img-src の data: と blob: は、取り込んだ写真を縮めて data URL にして持つため。
   -->
   <meta http-equiv="Content-Security-Policy" content="
@@ -29,7 +29,7 @@
     style-src 'self' 'unsafe-inline';
     font-src 'self';
     img-src 'self' data: blob:;
-    connect-src 'self' __AI_ORIGIN__;
+    connect-src 'self';
     worker-src 'self';
     manifest-src 'self';
     media-src 'self' blob:;

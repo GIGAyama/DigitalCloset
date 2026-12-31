@@ -25,8 +25,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # AI の中継（worker/）の受けこたえ。モデルは呼ばない。
-      - name: Test the AI relay
+      # AI の答え方（組み合わせ・相談・読み取り結果の文）と、重みのファイルの確かめ。
+      - name: Test
         run: npm test
 
       - name: Build

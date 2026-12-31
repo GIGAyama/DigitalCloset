@@ -117,22 +117,12 @@ const externalBlocked = await page.evaluate(() => new Promise((resolve) => {
 ok('許していない CDN からの script が止まる', externalBlocked === true,
   externalBlocked ? '読み込まれなかった' : '読み込まれてしまった');
 
-// --- 6. 許しているものが通ること -------------------------------------------
-// AI の中継の宛先は、ビルドのときに ai.config.json から connect-src へ入る。
-// 画面のコードだけに入って CSP に入っていないと、AI が黙って動かなくなる。
-// 届くかどうかは回線しだいなので、「CSP が止めたか」だけを見る。
-const aiEndpoint = process.env.AI_ENDPOINT
-  ?? JSON.parse(readFileSync(new URL('../ai.config.json', import.meta.url), 'utf8')).endpoint;
-if (aiEndpoint) {
-  await page.evaluate((u) => fetch(u, { method: 'POST', body: '{}' }).catch(() => {}), aiEndpoint);
-  const blocked = violations.some((v) => v.includes(new URL(aiEndpoint).host));
-  ok('AI の中継の宛先を CSP が止めていない', !blocked, blocked ? 'connect-src を確かめること' : 'CSP 違反は出ていない');
-} else {
-  console.log('➖ AI の中継の宛先 … ai.config.json が空なので見ていない（AI は「準備中」の版）');
-}
+// --- 6. 外へは 1 つも出ないこと ---------------------------------------------
+// AI も端末の中で動くので、外の宛先は 1 つも許していない。
+// 前の版で使っていた宛先へ送ろうとして、止まることを見る。
 const strayBlocked = await page.evaluate(() =>
   fetch('https://generativelanguage.googleapis.com/').then(() => false, () => true));
-ok('許していない宛先への通信が止まる',
+ok('外の宛先への通信が止まる',
   strayBlocked && violations.some((v) => /generativelanguage/.test(v)),
   strayBlocked ? '送られなかった' : '送られてしまった');
 
