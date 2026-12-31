@@ -125,7 +125,8 @@ export default function CoordEditView({ id, items }) {
         </div>
       )}>
         <LeaveGuard when={dirty} />
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(22rem,40%)] lg:gap-6 lg:items-start short:grid short:grid-cols-[minmax(0,1fr)_14rem] short:gap-4 short:items-start">
+        {/* 広い画面では、選んだ服の板が右に来る。Tab で進む順も、見た目の順（左の一覧 → 右の板）に合わせる。 */}
+        <div className="lg:[reading-flow:grid-columns] short:[reading-flow:grid-columns] lg:grid lg:grid-cols-[minmax(0,1fr)_min(22rem,40%)] lg:gap-6 lg:items-start short:grid short:grid-cols-[minmax(0,1fr)_14rem] short:gap-4 short:items-start">
           <div className={SIDE}>
             <div ref={top} className={TOP}>
               <Plate ids={ids} onRemove={toggle} onAdd={id && toShelf} head={head}>

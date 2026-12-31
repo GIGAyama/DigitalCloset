@@ -186,6 +186,15 @@ test('帽子とバッグは、頼まれたときだけ足す。「合わない�
   assert.deepEqual(ids([{ itemIds: ['d', 's'], rating: 1, hidden: true }]), []);
 });
 
+test('前の日までに見せた組は、ほかにあれば後にする。無ければ、また出す', () => {
+  const list = (past) => suggest({ items: CLOSET, past, now: WINTER, today: WINTER_DAY, count: 1 }).map((o) => o.itemIds);
+  const days = [];
+  for (let n = 0; n < 4; n++) days.push(...list(days));
+  assert.equal(new Set(days.map((ids) => ids.join())).size, 4, '4 日とも、ちがう組から始まる');
+  const few = [item('d', '紺のワンピース', 'ワンピース', 'ネイビー', ['冬']), item('s', '黒い靴', '靴', 'ブラック', ['冬'])];
+  assert.equal(suggest({ items: few, past: [['d', 's']], now: WINTER, today: WINTER_DAY }).length, 1);
+});
+
 test('「合わない」と答えた組の 1 着が洗濯中でも、残りの服の組み合わせは出す', () => {
   const all = ['春', '夏', '秋', '冬'];
   const [shirt, skirt, coat, other] = [item('a', '白いシャツ', 'トップス', 'ホワイト', all), item('b', '黒いスカート', 'ボトムス', 'ブラック', all), item('c', 'グレーのコート', 'アウター', 'グレー', ['秋', '冬']), item('e', 'ネイビーのコート', 'アウター', 'ネイビー', ['秋', '冬'])];

@@ -22,7 +22,7 @@ export function StopperReply({ turn, onView }) {
   const photo = reply.image || ask.photo.image;
   const price = priceInNote(ask.text) ?? reply.price;
   const alike = reply.alike.map((id) => byId.get(id)).filter((i) => i && !i.disposedAt).slice(0, 3);
-  const wish = { id: turn.id, imageUrl: photo, name: reply.name, price, note: ask.text, answer: reply.text };
+  const wish = { id: turn.id, imageUrl: photo, name: reply.name, brand: reply.brand, price, note: ask.text, answer: reply.text };
 
   // くらべる手持ちが足りないときの「心配は見つかりませんでした」は、大丈夫という意味に読めてしまう。
   const bad = isUnsure(a.verdict) ? a.bad.filter((s) => !s.includes('心配は見つかりません')) : a.bad;

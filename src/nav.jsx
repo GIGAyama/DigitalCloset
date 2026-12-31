@@ -21,7 +21,7 @@ export const HOME = { tab: 'closet', view: 'main' };
 const isHome = (r) => r.tab === HOME.tab && r.view === 'main';
 
 const Nav = createContext(null);
-/** { route, go, back, setTab, scroller } */
+/** { route, go, back, setTab, scroller, here, settle } */
 export const useNav = () => useContext(Nav);
 
 export function NavProvider({ first, children }) {
@@ -170,7 +170,14 @@ export function NavProvider({ first, children }) {
       queued.current = null;
       act?.();
     };
-    return { go, back, setTab, addLayer, onPop, here };
+    /** 元の場所まで送り、押した所へフォーカスを返す。はじめての画面は先頭から。中身を後から足す画面は、足してからもう一度呼ぶ。 */
+    const settle = () => {
+      const { top, focus } = here();
+      if (scroller.current) scroller.current.scrollTop = top;
+      const target = (focus && document.querySelector(`[data-nav="${CSS.escape(focus)}"]`)) || scroller.current;
+      target?.focus({ preventScroll: true });
+    };
+    return { go, back, setTab, addLayer, onPop, here, settle };
   }, []);
 
   useEffect(() => {
@@ -186,10 +193,7 @@ export function NavProvider({ first, children }) {
   useLayoutEffect(() => {
     if (shown.current === route) return;
     shown.current = route;
-    const { top, focus } = nav.here();
-    if (scroller.current) scroller.current.scrollTop = top;
-    const target = (focus && document.querySelector(`[data-nav="${CSS.escape(focus)}"]`)) || scroller.current;
-    target?.focus({ preventScroll: true });
+    nav.settle();
   }, [route, nav]);
   useEffect(() => {
     const note = (e) => { tapped.current = e.target.closest?.('[data-nav]')?.dataset.nav || ''; };

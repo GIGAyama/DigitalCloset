@@ -28,7 +28,7 @@ export function PickDialog({ day, plan, chosen, onChoose, done, sets, onRecord, 
               return (
                 <button key={s.date} type="button" aria-pressed={on} aria-label={`${s.name}、${jpDate(s.date, today)}、${s.itemIds.length}着`}
                   onClick={() => choose(on ? chosen.filter((id) => !s.itemIds.includes(id)) : [...new Set([...chosen, ...s.itemIds])])}
-                  className={cx('shrink-0 min-h-[56px] max-w-full flex items-center gap-2.5 p-2 pr-3 rounded-2xl border text-left transition active:scale-95', on ? 'cal-on bg-blue-50 border-blue-700 ring-1 ring-blue-700' : 'bg-white border-gray-300 hover:bg-gray-50')}>
+                  className={cx('shrink-0 min-h-[56px] max-w-full flex flex-wrap items-center gap-x-2.5 gap-y-1 p-2 pr-3 rounded-2xl border text-left transition active:scale-95', on ? 'cal-on bg-blue-50 border-blue-700 ring-1 ring-blue-700' : 'bg-white border-gray-300 hover:bg-gray-50')}>
                   <Thumbs items={dressed(s.itemIds, byId)} max={3} />
                   <span className="min-w-0 leading-snug">
                     <span className="flex items-center gap-1 text-xs font-bold text-gray-900">{on && <Check size={14} strokeWidth={3} className="shrink-0 text-blue-700" aria-hidden="true" />}{s.name}</span>

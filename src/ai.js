@@ -112,11 +112,11 @@ export const askChat = async ({ question, image = null, history = [], closet }) 
 /**
  * コーデを組む。{ outfits: [{ itemIds, reason }], note } を返す。よいものから count 組まで。
  *   base … 必ず入れる服。null なら、おまかせ / request … 「寒い日の仕事」のような要望
- *   seen … もう見せた組み合わせ（服の ID の並び）。同じものは出さない
+ *   seen … もう見せた組み合わせ（服の ID の並び）。同じものは出さない / past … 前の日までに見せたもの。ほかにあれば出さない
  *   note … どの案にも当てはまる注意（主役の服が季節に合わない、など）。無ければ空
  */
-export const askStylist = async ({ base = null, request = '', seen = [], count = 3, closet }) => {
-  const list = suggest({ base, request, seen, count, items: closet.items, coords: closet.coords, wears: closet.wears, today: closet.today });
+export const askStylist = async ({ base = null, request = '', seen = [], past = [], count = 3, closet }) => {
+  const list = suggest({ base, request, seen, past, count, items: closet.items, coords: closet.coords, wears: closet.wears, today: closet.today });
   return { outfits: list.map(({ itemIds, reason }) => ({ itemIds, reason })), note: list.note };
 };
 

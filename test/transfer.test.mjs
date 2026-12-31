@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBackup, mergeBackup, readBackup } from '../src/lib/backup.js';
 import { tidyCoord, tidyItem } from '../src/lib/items.js';
-import { moveOption, putBack, strays, whyNot, withOption } from '../src/lib/options.js';
+import { moveOption, putBack, storeOption, storedOption, strays, whyNot, withOption } from '../src/lib/options.js';
 import { addedSince, brief, joinBackups, planImport, tally } from '../src/lib/transfer.js';
 import { tidyWish } from '../src/lib/wishes.js';
 
@@ -150,4 +150,21 @@ test('候補: 消した名前を戻しても、そのあとに足したものと
   assert.deepEqual(putBack(['c', 'a', 'd', '足した'], 'b', before), ['c', 'a', 'b', 'd', '足した']);
   assert.deepEqual(putBack(['b', 'c', 'd'], 'a', before), before);
   assert.deepEqual(putBack(['c', 'd', 'b'], 'b', before), ['c', 'd', 'b'], 'もうあるときは、そのまま');
+});
+
+test('候補は、前の版とはちがう名前でしまう。前の版の画面が、閉じるときに古い並びを書いても戻らない', () => {
+  const box = new Map();
+  globalThis.localStorage = { getItem: (k) => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)) };
+  try {
+    assert.equal(storedOption('categories'), null, '1 度も変えていない');
+    const old = () => box.set('giga_closet_custom_categories', JSON.stringify(['トップス', '着物', '着物']));
+    old();
+    assert.deepEqual(storedOption('categories'), ['トップス', '着物'], '前の版で変えた並びは、引きつぐ（同じ名前は 1 つに）');
+    assert.equal(storeOption('categories', ['トップス', '着物', 'ワンピース']), true);
+    old();
+    assert.deepEqual(storedOption('categories'), ['トップス', '着物', 'ワンピース']);
+    storeOption('categories', null);
+    assert.equal(storedOption('categories'), null, 'はじめの候補に戻したあとも、前の版の並びは出てこない');
+    for (const broken of ['{', '[]', '3', '[1]']) { box.set('giga_closet_colors', broken); assert.equal(storedOption('colors'), null, broken); }
+  } finally { delete globalThis.localStorage; }
 });

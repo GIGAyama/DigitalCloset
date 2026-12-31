@@ -57,7 +57,7 @@ export function DayRows({ day, byDay, onPick, onClose }) {
   }, [jump]);
 
   return (
-    <Dialog open sheet onClose={onClose} title="日ごとに見る" footer={yearAgo && <Button icon={History} onClick={goBack} className="w-full">1年前の今ごろを見る</Button>}>
+    <Dialog open sheet onClose={onClose} title="日ごとに見る" footer={yearAgo && <Button icon={History} onClick={goBack} className="w-full">去年の今ごろを見る</Button>}>
       <div ref={list} className="max-w-xl mx-auto">
         {weeks.slice(0, count).map(({ from, dates }) => (
           <section key={from} className="mb-3">

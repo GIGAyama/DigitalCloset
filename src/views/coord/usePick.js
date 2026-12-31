@@ -6,6 +6,7 @@ import { useKept } from '../../nav.jsx';
 import { useAi } from '../../ui/ai.jsx';
 import { NO_SITUATION, requestText } from '../../ui/Situation.jsx';
 import { useAnnounce } from '../../ui/toast.jsx';
+import { rememberShown, shownNear } from './shown.js';
 
 /**
  * その日に着るコーデを、1 組ずつ選んでもらう。開くと、押さなくても 1 組出る。
@@ -33,9 +34,10 @@ export const usePick = (date) => {
   const latest = useRef(closet);
   latest.current = closet;
   const pick = useCallback(async (where, before, { no = null, quiet = false } = {}) => {
-    const r = await run((m) => m.askStylist({ request: requestText(where), count: 1, seen: before.map((o) => o.itemIds), closet: { ...latest.current, today: date } }));
+    const r = await run((m) => m.askStylist({ request: requestText(where), count: 1, seen: before.map((o) => o.itemIds), past: shownNear(date), closet: { ...latest.current, today: date } }));
     if (!r) return;
     const [next] = r.outfits;
+    if (next) rememberShown(date, next.itemIds);
     setState({ situation: where, shown: next ? [...before, next] : before, refused: no, end: !next });
     if (!quiet) say(next ? `次の案です。${next.itemIds.map((id) => latest.current.byId.get(id)?.name).join('、')}` : 'ほかの組み合わせは見つかりませんでした');
   }, [run, say, date, setState]);

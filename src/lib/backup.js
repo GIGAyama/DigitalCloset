@@ -120,7 +120,7 @@ export const makeCsv = (items, wears) => {
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const day = (t) => (t ? new Date(t).toLocaleDateString('ja-JP') : '');
-  const head = ['名前', 'カテゴリ', '色', 'ブランド', 'サイズ', '価格', '購入年', '季節', '素材', '着た回数', '最後に着た日', 'お気に入り', '置き場所', 'メモ', '登録日', '手放した日'];
+  const head = ['名前', 'カテゴリ', '色', 'ブランド', 'サイズ', '値段', '購入年', '季節', '素材', '着た回数', '最後に着た日', 'お気に入り', '置き場所', 'メモ', '登録日', '手放した日'];
   const rows = items.map((i) => [i.name, i.category, i.color, i.brand, i.size, i.price, i.purchaseYear, i.seasons.join('・'), i.material,
     wears.get(i.id)?.count || 0, wears.get(i.id)?.last || '', i.favorite ? '○' : '', i.place, i.memo, day(i.createdAt), day(i.disposedAt)]);
   // 先頭の印（BOM）が無いと、Excel で日本語が文字化けする。

@@ -156,7 +156,7 @@ const bestToWear = (costs, today) => costs.filter(({ item, cost, next }) => isAt
 export const headline = ({ today, active, logs, wears, wishes, idle, costs }) => {
   const last = logs.reduce((a, l) => (l.date > a ? l.date : a), '');
   const record = { tab: 'calendar', view: 'main', pick: true };
-  if (!last) return { text: '着た日を記録すると、よく着る服や、1回あたりの金額が分かります', note: 'カレンダーで、着た服を選ぶだけです。', label: 'きょう着た服を記録する', route: record };
+  if (!last) return { text: '着た日を記録すると、よく着る服や、1回着るのにいくらかが分かります', note: 'カレンダーで、着た服を選ぶだけです。', label: 'きょう着た服を記録する', route: record };
   if (daysBetween(last, today) >= GAP_DAYS) return { text: `着た服の記録が、${ago(last, today)}で止まっています`, note: '覚えている日だけでも入れると、下の数字が正しくなります。', label: '着た服を記録する', route: record };
 
   const resting = { idle: true, sort: 'worn_long_ago' };

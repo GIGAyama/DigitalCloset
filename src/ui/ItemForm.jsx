@@ -213,11 +213,11 @@ export function ItemForm({ form, yearHint }) {
       </div>
       <div><span className="block text-xs font-bold text-gray-700 ml-1 mb-1" aria-hidden="true">季節</span><SeasonToggle value={value.seasons || []} onChange={(v) => set('seasons')(SEASONS.filter((s) => v.includes(s)))} />{hint('seasons')}</div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-3 gap-y-4">
-        <div><Field label="価格（円）" hint={priceHint} error={errors.price}><input inputMode="numeric" {...text('price')} data-field="price" aria-invalid={Boolean(errors.price)} className={inputClass} placeholder="例: 3990" /></Field>{hint('price')}</div>
+        <div><Field label="値段（円）" hint={priceHint} error={errors.price}><input inputMode="numeric" {...text('price')} data-field="price" aria-invalid={Boolean(errors.price)} className={inputClass} placeholder="例: 3990" /></Field>{hint('price')}</div>
         <YearField value={String(value.purchaseYear ?? '')} at={value.createdAt || undefined} onChange={set('purchaseYear')} hint={yearHint} error={errors.purchaseYear} />
       </div>
       {old && (
-        <Field label="登録する前に着た回数（だいたい）" hint="「1回あたり」の計算に使います。">
+        <Field label="登録する前に着た回数（だいたい）" hint="「1回あたり」（値段を、着た回数で割った金額）の計算に使います。">
           <Select value={before} onChange={(e) => set('wornBefore')(Number(e.target.value))}>
             {[...new Set([...BEFORE, before])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n ? `約${n}回` : '数えない'}</option>)}
           </Select>

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Archive, CalendarCheck, Check, Heart, Leaf, MapPin, Minus } from 'lucide-react';
+import { Archive, CalendarCheck, Check, Heart, Leaf, MapPin, Minus, ShoppingBag } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
-import { PLACES, SEASONS } from '../../lib/items.js';
+import { PLACES, SEASONS, countBy } from '../../lib/items.js';
 import { valuesBefore } from '../../lib/shelf.js';
-import { Button, Dialog, cx } from '../../ui/index.jsx';
+import { YearSelect } from '../../ui/YearSelect.jsx';
+import { Button, Dialog, Field, cx } from '../../ui/index.jsx';
 import { useToast } from '../../ui/toast.jsx';
 import { useActions } from '../../ui/useActions.js';
 
@@ -44,6 +45,20 @@ function SeasonDialog({ items, onSave, onClose }) {
         })}
       </div>
       <Button kind="main" full onClick={() => (Object.keys(set).length ? onSave(seasonsOf) : onClose())}>この季節にする</Button>
+    </Dialog>
+  );
+}
+
+/** 購入年。まとめて登録した服には、登録した年が入っている。前から持っていた服だと気づいたときに、1 着ずつ直さずにすむように。 */
+function YearDialog({ items, onSave, onClose }) {
+  const now = [...countBy(items, (i) => i.purchaseYear)].sort((a, b) => b[1] - a[1]);
+  const [year, setYear] = useState(now[0][0]);
+  return (
+    <Dialog open title={`${items.length}着の購入年`} onClose={onClose}>
+      <Field label="購入年" hint={now.length > 1 ? `いまは、${now.slice(0, 3).map(([y, n]) => `${y ? `${y}年` : '空いている服'}が${n}着`).join('、')}${now.length > 3 ? 'など' : ''}です。ぜんぶ、この年になります。` : undefined} className="mb-5">
+        <YearSelect value={year} onChange={setYear} />
+      </Field>
+      <Button kind="main" full onClick={() => onSave(year)}>この年にする</Button>
     </Dialog>
   );
 }
@@ -99,6 +114,7 @@ export default function SelectBar({ items, onDone }) {
     ['きょう着た', CalendarCheck, () => run(() => wear(ids))],
     ['置き場所', MapPin, () => setOpen('place')],
     ['季節', Leaf, () => setOpen('season')],
+    ['購入年', ShoppingBag, () => setOpen('year')],
     ['お気に入り', Heart, () => change('favorite', () => !liked, `${n}着をお気に入り${liked ? 'から外しました' : 'に入れました'}`)],
     ['手放す', Archive, () => run(() => dispose(ids))],
   ];
@@ -115,6 +131,7 @@ export default function SelectBar({ items, onDone }) {
       </div>
       {open === 'place' && <PlaceDialog items={items} onClose={() => setOpen('')} onSave={(place) => { setOpen(''); change('place', () => place, place ? `${n}着を「${place}」にしました` : `${n}着を、手元にある服にしました`); }} />}
       {open === 'season' && <SeasonDialog items={items} onClose={() => setOpen('')} onSave={(valueOf) => { setOpen(''); change('seasons', valueOf, `${n}着の季節を変えました`); }} />}
+      {open === 'year' && <YearDialog items={items} onClose={() => setOpen('')} onSave={(year) => { setOpen(''); change('purchaseYear', () => year, year ? `${n}着の購入年を、${year}年にしました` : `${n}着の購入年を空けました`); }} />}
     </div>
   );
 }

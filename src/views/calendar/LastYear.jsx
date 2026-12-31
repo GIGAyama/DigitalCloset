@@ -15,8 +15,8 @@ export function LastYear({ day, worn, onDay }) {
   const list = lastYear(worn, day).slice(0, SHOW);
   if (!list.length) return null;
   return (
-    <Card aria-label="1年前の今ごろ" className="!p-4 lg:!p-5">
-      <Heading icon={History} className="!mb-1">1年前の今ごろ</Heading>
+    <Card aria-label="去年の今ごろ" className="!p-4 lg:!p-5">
+      <Heading icon={History} className="!mb-1">去年の今ごろ</Heading>
       <ul className="divide-y divide-gray-100">
         {list.map(({ date, itemIds }) => {
           const [items, note] = [dressed(itemIds, byId), noteOf(date)];

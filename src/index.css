@@ -239,8 +239,15 @@ label.tap-44-label {
     background: Highlight !important;
     color: HighlightText !important;
   }
+  /* 絵の色はそのまま残る。灰色の線の♡などが、地の色によっては見えなくなるので、ボタンの字の色にそろえる。 */
+  button svg { color: ButtonText !important; }
   /* 中の文字が自分の色を持っていると、選んだ地の色の上で読めなくなる。 */
   [aria-pressed="true"] *, [aria-current="page"] *, [aria-selected="true"] * { color: HighlightText !important; }
+  [aria-pressed="true"] :is(.cal-num, .bg-gray-900) { background: Highlight !important; }
+}
+/* 400% まで大きくすると、上の見出しと下の帯だけで画面が埋まる。下にボタンの帯が出ている間は、画面の切り替えをしまう。 */
+@media (max-height: 240px) and (max-width: 639px) {
+  :root:has(main .action-bar) nav[aria-label="画面の切り替え"] { display: none; }
 }
 
 /* ---------------------------------------------------------------------------

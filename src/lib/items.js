@@ -172,9 +172,13 @@ export const daysUnworn = (item, wears, today = ymd()) => {
   return daysBetween(since, today);
 };
 
-/** 眠っている服か。冬に夏服を着ていないのは当たり前なので、いまの季節の服だけを見る。 */
-export const isIdle = (item, wears, today = ymd()) => (!item.seasons.length || item.seasons.includes(seasonNow(fromYmd(today))))
-  && daysUnworn(item, wears, today) >= IDLE_DAYS;
+const WARM_UP = 30;
+/**
+ * 眠っている服か。冬に夏服を着ていないのは当たり前なので、いまの季節の服だけを見る。
+ * 着る季節になったばかりの服も、1 か月は待つ。待たないと、3 月 1 日になったとたん、しまってあった春の服がぜんぶ入る。
+ */
+export const isIdle = (item, wears, today = ymd()) => daysUnworn(item, wears, today) >= IDLE_DAYS
+  && (!item.seasons.length || [0, 1 - WARM_UP].every((n) => item.seasons.includes(seasonNow(fromYmd(shiftDays(today, n))))));
 
 /** おすすめや AI の提案に使ってよい服か。 */
 export const isAtHand = (item) => !item.disposedAt && !item.place;
@@ -212,7 +216,7 @@ export const countFilters = (q) => ['category', 'color', 'season', 'year', 'bran
 export const SORTS = {
   new: '登録が新しい順', old: '登録が古い順',
   worn_long_ago: '長く着ていない順', worn_recent: '最近着た順', wears_many: '着た回数が多い順', wears_few: '着た回数が少ない順',
-  cpw_low: '1回あたりが安い順', price_high: '価格が高い順', price_low: '価格が安い順', name: '名前順',
+  cpw_low: '1回あたりが安い順', price_high: '値段が高い順', price_low: '値段が安い順', name: '名前順',
 };
 
 /**

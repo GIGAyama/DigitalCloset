@@ -65,7 +65,10 @@ export function InstallGuide() {
       </p>
       <ol className="text-sm text-gray-800 leading-relaxed space-y-2 list-decimal pl-5">
         {items.length > 0 && <li><Button size="sm" kind="tint" icon={Download} onClick={save}>いまの服を書き出す</Button></li>}
-        <li>画面の共有ボタン（<Share size={16} className="inline -mt-1" aria-hidden="true" /> 四角から上向きの矢印）を押し、「ホーム画面に追加」を選ぶ</li>
+        <li>
+          共有ボタン（<Share size={16} className="inline -mt-1" aria-hidden="true" /> 四角から上向きの矢印）を押し、「ホーム画面に追加」を選ぶ
+          <span className="block text-xs text-gray-600 mt-0.5">共有ボタンが見えないときは、アドレスの横の「…」を押すと、中にあります。</span>
+        </li>
         <li>これからは、ホーム画面の「ワードローブ」から開く</li>
         {items.length > 0 && <li>開いたアプリの「設定」で、書き出したファイルを読みこむ</li>}
       </ol>

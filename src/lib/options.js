@@ -1,7 +1,26 @@
 /**
- * カテゴリと色の「候補」の並び。
+ * カテゴリと色の「候補」の、並びとしまい場所。kind は 'categories' か 'colors'。
  */
 import { countBy } from './items.js';
+
+// was は、前の版が使っていた名前。前の版の画面が開いたまま残っていると、閉じるときに、そこへ古い並びを書く。
+// 同じ名前を使うと、こちらで直した候補が、だまって元に戻ってしまう。
+const PLACE = {
+  categories: { key: 'giga_closet_categories', was: 'giga_closet_custom_categories' },
+  colors: { key: 'giga_closet_colors', was: 'giga_closet_custom_colors' },
+};
+/** しまってある並び。1 度も変えていない・はじめの候補に戻した・中身がこわれているときは null。 */
+export const storedOption = (kind) => {
+  const { key, was } = PLACE[kind];
+  try {
+    const list = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(was));
+    // 前の版では、同じ名前をいくつも入れられた。残すと、消したはずの行が画面に残る。
+    if (Array.isArray(list) && list.length && list.every((s) => typeof s === 'string')) return [...new Set(list)];
+  } catch { /* はじめの候補を使う */ }
+  return null;
+};
+/** 候補をしまう。null は「はじめの候補」の印。印を消すだけにすると、前の版がしまった並びが出てくる。 */
+export const storeOption = (kind, list) => { try { localStorage.setItem(PLACE[kind].key, JSON.stringify(list)); return true; } catch { return false; } };
 
 /** 入れようとした名前がだめなわけ。よければ空文字。 */
 export const whyNot = (list, name) => (!name ? '名前を入れてください' : list.includes(name) ? `「${name}」は、もうあります` : '');

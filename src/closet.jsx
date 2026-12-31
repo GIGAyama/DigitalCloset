@@ -10,6 +10,7 @@ import { COORDS, GONE, ITEMS, LOGS, NOTES, PHOTOS, WISHES, explainError, readAll
 import { ymd } from './lib/date.js';
 import { isEmptyNote, tidyNote } from './lib/days.js';
 import { EMPTY_QUERY, isDay, tidyCoord, tidyItem, tidyLog, wearStats } from './lib/items.js';
+import { storeOption, storedOption } from './lib/options.js';
 import { askLater, tidyWish } from './lib/wishes.js';
 import { useToast } from './ui/toast.jsx';
 
@@ -21,27 +22,12 @@ const newId = () => crypto.randomUUID();
 
 // --- カテゴリと色の候補 -------------------------------------------------------
 const OPTIONS = {
-  categories: { key: 'giga_closet_custom_categories', field: 'category', first: ['トップス', 'ボトムス', 'ワンピース', 'アウター', '靴', 'バッグ', 'アクセサリー', '帽子', 'その他'] },
-  colors: { key: 'giga_closet_custom_colors', field: 'color', first: ['ホワイト', 'ブラック', 'グレー', 'ネイビー', 'ブルー', '水色', 'ブラウン', 'ベージュ', 'カーキ', 'グリーン', 'イエロー', 'オレンジ', 'レッド', 'ワインレッド', 'ピンク', 'パープル', 'その他'] },
+  categories: { field: 'category', first: ['トップス', 'ボトムス', 'ワンピース', 'アウター', '靴', 'バッグ', 'アクセサリー', '帽子', 'その他'] },
+  colors: { field: 'color', first: ['ホワイト', 'ブラック', 'グレー', 'ネイビー', 'ブルー', '水色', 'ブラウン', 'ベージュ', 'カーキ', 'グリーン', 'イエロー', 'オレンジ', 'レッド', 'ワインレッド', 'ピンク', 'パープル', 'その他'] },
 };
 /** はじめから入っている候補。kind は 'categories' か 'colors'。 */
 export const firstOptions = (kind) => OPTIONS[kind].first;
-const loadOption = ({ key, first }) => {
-  // 中身がこわれていても、はじめの候補で開けるようにする（以前はここで画面が真っ白になった）。
-  try {
-    const list = JSON.parse(localStorage.getItem(key));
-    // 前の版では、同じ名前をいくつも入れられた。残すと、消したはずの行が画面に残る。
-    if (Array.isArray(list) && list.length && list.every((s) => typeof s === 'string')) return [...new Set(list)];
-  } catch { /* はじめの候補を使う */ }
-  return first;
-};
-/** この端末で、候補を 1 度も変えていないか。 */
-const isFirst = (kind) => { try { return localStorage.getItem(OPTIONS[kind].key) === null; } catch { return true; } };
-/** 候補をしまう。null を渡すと、はじめの候補に戻る。 */
-const storeOption = (kind, list) => {
-  const { key } = OPTIONS[kind];
-  try { if (list) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key); return true; } catch { return false; }
-};
+const loadOptions = () => ({ categories: storedOption('categories') || firstOptions('categories'), colors: storedOption('colors') || firstOptions('colors') });
 
 const EMPTY = { items: [], wearLogs: [], coords: [], notes: [], wishes: [], gone: [] };
 
@@ -64,7 +50,7 @@ export function ClosetProvider({ children }) {
   const showToast = useToast();
   const [data, setData] = useState(EMPTY);
   const [status, setStatus] = useState('loading'); // loading | blocked | ready | failed
-  const [options, setOptionState] = useState(() => ({ categories: loadOption(OPTIONS.categories), colors: loadOption(OPTIONS.colors) }));
+  const [options, setOptionState] = useState(loadOptions);
   // 一覧の絞り込み。詳細を見て戻ってきても消えないよう、画面の外に置く。
   const [query, setQuery] = useState(EMPTY_QUERY);
   // いま足した服の ID。一覧で「ここに入りました」と見せるために使う。見せ終わったら空にする。
@@ -90,7 +76,7 @@ export function ClosetProvider({ children }) {
         gone: raw.gone,
       };
       setData(now.current);
-      setOptionState({ categories: loadOption(OPTIONS.categories), colors: loadOption(OPTIONS.colors) });
+      setOptionState(loadOptions());
       setStatus('ready');
     } catch (err) {
       console.error(err);
@@ -301,7 +287,7 @@ export function ClosetProvider({ children }) {
       // この端末で候補を 1 度も変えていなければ、ファイルの並びをそのまま使う。はじめの候補の後ろに足すと、
       // 新しい端末へ移したときに、並べかえた順番が変わり、消した候補も戻ってしまう。
       const lists = [['categories', categories], ['colors', colors]].filter(([, list]) => list.length)
-        .map(([kind, list]) => ({ kind, list, was: opts.current[kind], first: isFirst(kind) }));
+        .map(([kind, list]) => ({ kind, list, was: opts.current[kind], first: !storedOption(kind) }));
       for (const { kind, list, was, first } of lists) {
         const used = (name) => now.current.items.some((i) => i[OPTIONS[kind].field] === name);
         storeOption(kind, [...new Set(first ? [...list, ...was.filter(used)] : [...was, ...list])]);

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Grid2x2, Grid3x3 } from 'lucide-react';
 import { useCloset } from '../closet.jsx';
 import { fromYmd } from '../lib/date.js';
@@ -76,6 +76,28 @@ const useTall = (bar, scroller) => {
   return tall;
 };
 
+const FIRST = { big: 40, small: 96 };
+/**
+ * はじめに出す分だけの一覧。カードをぜんぶ作り終えるまで待つと、服が多いとき、前の画面のまま 1 秒ちかく止まって見える。
+ * 見える分を先に出し、残りは、そのあとに足す。whole … はじめから全部を出す（足した服の所まで送るときなど）
+ */
+const useFirst = (list, small, whole, box) => {
+  const { here, settle, scroller } = useNav();
+  const count = small ? FIRST.small : FIRST.big;
+  const [part, setPart] = useState(!whole && list.length > count);
+  const deep = useRef(false);
+  // 戻る場所が、はじめの分より下にあるときは、画面に出す前に全部そろえて、その場所まで送りなおす。
+  useLayoutEffect(() => {
+    if (deep.current) { deep.current = false; settle(); }
+    const [main, ul] = [scroller.current, box.current?.element()];
+    if (!part || !ul) return;
+    const end = ul.getBoundingClientRect().bottom - main.getBoundingClientRect().top + main.scrollTop;
+    if (here().top + main.clientHeight > end) { deep.current = true; setPart(false); }
+  }, [part, box, here, scroller, settle]);
+  useEffect(() => { if (part) startTransition(() => setPart(false)); }, [part]);
+  return useMemo(() => (part ? list.slice(0, count) : list), [list, part, count]);
+};
+
 /** しぼって 1 着も残らなかったとき。何でしぼっているかを見せて、外せるようにする。 */
 function Nothing({ query, onChange }) {
   const { active, disposed, wears, today } = useCloset();
@@ -124,6 +146,7 @@ function Shelf() {
   const head = useRef(null);
   const bar = useRef(null);
   const tall = useTall(bar, scroller);
+  const cut = useFirst(list, small, glow.length > 0, tiles);
 
   // 季節を外したら、衣がえで残す服をのぞくのも外す。残すと、次に季節を選んだとき、知らないうちに服が減る。
   const change = useCallback((patch) => setQuery((q) => { const next = { ...q, ...patch }; return { ...next, onlySeason: next.onlySeason && bySeason(next) }; }), [setQuery]);
@@ -198,7 +221,7 @@ function Shelf() {
   );
   const tools = (
     <>
-      <Sort value={query.sort} onChange={change} low={!wide} className={wide || low ? 'shrink-0 w-52' : 'flex-1 basis-36 max-w-[13rem]'} />
+      <Sort value={query.sort} onChange={change} low={!wide} className={wide ? 'shrink-0 w-52' : low ? 'flex-1 basis-44 max-w-[13rem]' : 'flex-1 basis-36 max-w-[13rem]'} />
       <IconButton label={small ? '写真を大きくする' : '写真を小さくして、多く並べる'} icon={small ? Grid2x2 : Grid3x3} onClick={resize} className="-mx-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900" />
       {!choosing && <Button size="sm" kind="line" data-nav="choose" onClick={selection.start} className="max-sm:!px-2.5">選ぶ</Button>}
     </>
@@ -237,7 +260,7 @@ function Shelf() {
       </div>
 
       {list.length > 0
-        ? <Tiles ref={tiles} list={list} noteOf={noteOf} small={small} fresh={glow} picked={cards ? selection.ids ?? NOBODY : null} on={on} onHold={choosing ? undefined : toggle} />
+        ? <Tiles ref={tiles} list={cut} noteOf={noteOf} small={small} fresh={glow} picked={cards ? selection.ids ?? NOBODY : null} on={on} onHold={choosing ? undefined : toggle} />
         : <Nothing query={shown} onChange={show} />}
       {active.length < FEW && !narrowed && !choosing && <AddMore />}
       {filtering && <Suspense fallback={<Opening />}><FilterSheet query={query} onChange={change} onClear={clear} onClose={() => setFiltering(false)} /></Suspense>}

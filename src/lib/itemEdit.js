@@ -6,7 +6,7 @@ import { NO_NAME, tidyItem, toPrice, toYear } from './items.js';
 // --- 編集 -------------------------------------------------------------------
 /** 入力欄で直せる項目と、画面での呼び名。 */
 export const LABELS = {
-  name: '名前', category: 'カテゴリ', color: '色', seasons: '季節', price: '価格', purchaseYear: '購入年', wornBefore: '登録する前に着た回数',
+  name: '名前', category: 'カテゴリ', color: '色', seasons: '季節', price: '値段', purchaseYear: '購入年', wornBefore: '登録する前に着た回数',
   brand: 'ブランド', size: 'サイズ', material: '素材', memo: 'メモ', coordinate: '合わせ方', advice: 'お手入れ',
 };
 /** 足した写真を開き終わらないうちに、保存や読みとりを押したとき。進めると、その写真が抜ける。 */

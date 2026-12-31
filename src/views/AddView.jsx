@@ -16,7 +16,7 @@ import { OneStep } from './add/OneStep.jsx';
 import { AskStep, PickStep } from './add/PickStep.jsx';
 import { isAiReady, useNewItem } from './add/useNewItem.js';
 
-const FIELDS = { price: '価格', purchaseYear: '購入年' };
+const FIELDS = { price: '値段', purchaseYear: '購入年' };
 
 /** その欄まで送って、すぐ直せるようにする。 */
 const point = (selector) => {
@@ -46,6 +46,7 @@ export default function AddView({ wish = '', shared = false }) {
   const item = useNewItem(first);
   const [step, setStep] = useState(first.step);
   const [list, setList] = useState(first.list);
+  const [batch, setBatch] = useState(first.batch);
   const [wishId, setWishId] = useState(first.wish);
   const [resumed, setResumed] = useState(first.resumed);
   const [done, setDone] = useState([]);          // 続けて登録した服の ID
@@ -61,9 +62,9 @@ export default function AddView({ wish = '', shared = false }) {
   // 考え中のものから入れただけの写真は、戻っても無くならないので、見はらない。
   const given = first.wish && !first.resumed ? first.photos.map((p) => p.id) : [];
   const dirty = list.length > 0 || item.touched || item.photos.some((p) => !given.includes(p.id));
-  sketch.current = () => (dirty ? toDraft({ step: step === 'pick' ? 'one' : step, value: item.form.value, photos: list.length ? list : item.photos, chosen: item.chosen, wish: wishId }) : null);
+  sketch.current = () => (dirty ? toDraft({ step: step === 'pick' ? 'one' : step, value: item.form.value, photos: list.length ? list : item.photos, chosen: item.chosen, wish: wishId, batch }) : null);
 
-  const toOne = (photos) => { setList([]); item.replace(photos); setStep('one'); };
+  const toOne = (photos, more) => { setList([]); item.replace(photos, more); setStep('one'); };
   const receive = (found) => {
     const more = found.map(newPhoto);
     if (step === 'one') {
@@ -143,19 +144,19 @@ export default function AddView({ wish = '', shared = false }) {
     setBusy(false);
   };
 
-  const saveMany = async ({ year, read }) => {
+  const saveMany = async () => {
     if (saving.current) return;
     if (input.busy) { showToast('写真を開いています。終わってから、もう一度押してください'); return; }
     saving.current = true;
     setBusy(true);
-    const saved = await addItems(toItems(list, { year, read }));
+    const saved = await addItems(toItems(list, batch));
     if (!saved) { saving.current = false; setBusy(false); return; }
-    if (read) {
+    if (batch.read) {
       saved.forEach((i, n) => reading.give(i.id, [list[n]]));
       // 画面を離れてから始める。準備を聞く窓が、画面の行き来とぶつからないように。
       afterLeave.current = reading.start;
     }
-    showToast(`${saved.length}着を登録しました${read && await isAiReady() ? '。AIが名前や色を入れています' : ''}`, 'success');
+    showToast(`${saved.length}着を登録しました${batch.read && await isAiReady() ? '。AIが名前や色を入れています' : ''}`, 'success');
     setFresh([...saved.map((i) => i.id), ...done]);
     back({ force: true });
   };
@@ -186,7 +187,7 @@ export default function AddView({ wish = '', shared = false }) {
       <LeaveGuard when={dirty} title="登録をやめて戻りますか？" message="選んだ写真と書いた内容は、まだ登録していません。" cancelText="続ける" />
       {step === 'pick' && <PickStep input={input} done={done.length} onSkip={() => setStep('one')} onBack={item.touched || item.photos.length || wishId ? () => setStep('one') : null} onFinish={() => back({ force: true })} />}
       {step === 'ask' && <AskStep list={list} onOne={() => toOne(list)} onMany={() => setStep('many')} onRepick={repick} />}
-      {step === 'many' && <ManyStep list={list} input={input} busy={busy} onRemove={removeFromList} onAgain={() => toOne(list)} onSave={saveMany} />}
+      {step === 'many' && <ManyStep list={list} input={input} busy={busy} batch={batch} onBatch={setBatch} onRemove={removeFromList} onAgain={() => toOne(list, { purchaseYear: batch.year })} onSave={saveMany} />}
       {step === 'one' && (
         <OneStep item={item} input={input} busy={busy} resumed={resumed} onReset={startOver} onRepick={repick} onSave={saveOne}
           onSplit={!item.touched && !wishId ? split : null} />

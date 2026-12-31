@@ -69,8 +69,9 @@ test('何も書いていないか・何の服か分かるところまで書い�
 });
 
 test('考え中のものから、名前・値段・メモ・写真を入れる。買って登録したものは、もう入れない', () => {
-  const wish = tidyWish({ id: 'w1', name: 'コート', price: 24800, note: '仕事用', imageUrl: 'coat.jpg' });
+  const wish = tidyWish({ id: 'w1', name: 'コート', brand: 'UNIQLO', price: 24800, note: '仕事用', imageUrl: 'coat.jpg' });
   const s = firstState(null, wish);
+  assert.equal(s.value.brand, 'UNIQLO');
   assert.deepEqual([s.step, s.wish, s.value.name, s.value.price, s.value.memo, s.photos.map((p) => p.image), s.resumed], ['one', 'w1', 'コート', 24800, '仕事用', ['coat.jpg'], false]);
   assert.equal(fromWish(tidyWish({ id: 'w2' })).name, '', '名前を書かずに入れたものは、空にしておく');
   assert.equal(fromWish(tidyWish({ id: 'w2' })).price, '');
@@ -104,6 +105,8 @@ test('控えから続きを始める。写真は、一覧に使うものから�
 
   const many = firstState({ ...draft, step: 'many', value: blankItem() }, null);
   assert.deepEqual([many.step, many.photos.length, many.list.length], ['many', 0, 2]);
+  assert.deepEqual(many.batch, { year: YEAR, read: true });
+  assert.deepEqual(firstState({ ...draft, step: 'many', batch: { year: '2020', read: false } }, null).batch, { year: '2020', read: false }, 'まとめて登録で選んだ年と、AIに頼むかも残す');
 
   assert.deepEqual([draft.lost, s.lost, many.lost], [0, 0, 0]);
 

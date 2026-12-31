@@ -13,7 +13,7 @@ import { usePick } from './usePick.js';
 
 /** その日のおすすめ。場面と暑さ寒さを選ぶと、選び直す。onClose … あしたの分を考えるのをやめる */
 export function DayPick({ date, onClose }) {
-  const { today, noteOf } = useCloset();
+  const { today, noteOf, wearLogs } = useCloset();
   const { ai, situation, outfit, end, any, more, again, change, dislike } = usePick(date);
   const day = ago(date, today);
   const events = noteOf(date)?.events || [];
@@ -39,7 +39,7 @@ export function DayPick({ date, onClose }) {
         {!outfit && !end && !ai.error && (
           <Card className="min-h-[18rem] flex items-center justify-center gap-3 text-sm text-gray-700"><Loader2 size={20} className="animate-spin" aria-hidden="true" />選んでいます…</Card>
         )}
-        {date !== today && <Button full kind="line" onClick={onClose}>きょうの記録に戻る</Button>}
+        {date !== today && <Button full kind="line" onClick={onClose}>{wearLogs.some((l) => l.date === today) ? 'きょうの記録に戻る' : 'きょうのおすすめに戻る'}</Button>}
       </div>
     </div>
   );

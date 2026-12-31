@@ -11,8 +11,9 @@ const round = 'w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify
 /** 服の名前。なるべく言葉の切れ目で折り返し、2 行に入れる。とても長い名前は 3 行で止める（全部は、詳細と title で読める）。 */
 function Name({ text, small }) {
   const parts = phrases(text);
+  // title は、名前の字だけに付ける。ボタンに付けると、読み上げで同じ名前が 2 回読まれる。
   return (
-    <span className={cx('font-bold text-gray-900 leading-snug break-words [text-wrap:balance]', small ? 'text-xs' : 'text-sm', parts ? '[word-break:keep-all]' : '[word-break:normal]', text.length > 24 ? 'line-clamp-3' : 'block')}>
+    <span title={text.length > 24 ? text : undefined} className={cx('font-bold text-gray-900 leading-snug break-words [text-wrap:balance]', small ? 'text-xs' : 'text-sm', parts ? '[word-break:keep-all]' : '[word-break:normal]', text.length > 24 ? 'line-clamp-3' : 'block')}>
       {parts ? parts.map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>) : text}
     </span>
   );
@@ -30,7 +31,7 @@ const Tile = memo(function Tile({ item, note, small, fresh, picked, reach, on })
   const mark = [item.place, TODO[item.todo]].filter(Boolean);
   return (
     <li data-id={item.id} className={cx('relative rounded-2xl', (fresh || picked) && 'after:absolute after:inset-0 after:rounded-2xl after:pointer-events-none after:border-4 after:border-blue-700')}>
-      <button type="button" data-tile data-nav={`item-${item.id}`} tabIndex={tab} aria-pressed={picked} title={item.name} onClick={() => on.press(item.id)}
+      <button type="button" data-tile data-nav={`item-${item.id}`} tabIndex={tab} aria-pressed={picked} onClick={() => on.press(item.id)}
         className={cx('relative w-full h-full flex flex-col text-left bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden transition hover:shadow-md active:opacity-80 select-none [-webkit-touch-callout:none] [&_img]:pointer-events-none scroll-mb-4', RING)}>
         <Photo src={item.imageUrl} className="aspect-square w-full" />
         <span className={cx('block', small ? 'px-2 py-1.5' : 'px-3 py-2.5')}>
@@ -92,7 +93,7 @@ const useHold = (onHold) => {
  * 服の一覧。Tab では 1 回で入って 1 回で出られ、中は矢印・Home・End で動く。
  *   noteOf(item) … 名前の下の 1 行 / fresh … いま足した服の ID / picked … 選んでいる服の ID（Set）。選んでいなければ null
  *   on … { press, favorite, ask }。毎回作りなおさないこと（カードを全部描きなおすことになる）
- *   ref … { focus(options) いまのカードへ, show(id) そのカードが見えるところまで送る }
+ *   ref … { focus(options) いまのカードへ, show(id) そのカードが見えるところまで送る, element() 一覧そのもの }
  */
 export const Tiles = React.forwardRef(function Tiles({ list, noteOf, small, fresh, picked, on, onHold }, ref) {
   const box = useRef(null);
@@ -104,6 +105,7 @@ export const Tiles = React.forwardRef(function Tiles({ list, noteOf, small, fres
   useImperativeHandle(ref, () => ({
     focus: (options) => box.current.querySelector('[data-tile][tabindex="0"]')?.focus(options),
     show: (id) => box.current.querySelector(`[data-nav="item-${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }),
+    element: () => box.current,
   }), []);
 
   // お気に入りだけの一覧で外したときなど、押した服ごと一覧から消える。いた所の近くの服へ、フォーカスを移す。

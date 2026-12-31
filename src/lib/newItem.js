@@ -47,7 +47,7 @@ export const toSave = (photos, chosen) => {
 export const blankItem = () => ({ name: '', category: '', color: '', seasons: [], price: '', purchaseYear: presetYear(''), wornBefore: 0, brand: '', size: '', material: '', memo: '', coordinate: '', advice: '' });
 
 /** 考え中のものから始めるとき。名前を書かずに入れたものは、名前の欄を空にしておく。 */
-export const fromWish = (wish) => ({ ...blankItem(), name: wish.name === tidyWish({}).name ? '' : wish.name, price: wish.price ?? '', memo: wish.note });
+export const fromWish = (wish) => ({ ...blankItem(), name: wish.name === tidyWish({}).name ? '' : wish.name, brand: wish.brand || '', price: wish.price ?? '', memo: wish.note });
 
 /** 何も書いていないか。はじめから入れてある購入年は、数えない。 */
 export const isUntouched = (value) => Object.entries(blankItem()).every(([k, v]) => k === 'purchaseYear' || blank(value[k]) || String(value[k]) === String(v));
@@ -86,26 +86,27 @@ export const makeRoom = (value, made, data) => {
 // こえると、写真だけでなく、書いた文字も残らない。
 const ROOM = 2_200_000;
 /** 控え。写真は、一覧に使うものから順に、入るだけ。lost は、入らなかった枚数。 */
-export const toDraft = ({ step, value, photos, chosen, wish }) => {
+export const toDraft = ({ step, value, photos, chosen, wish, batch }) => {
   const { imageUrl, photos: rest } = toSave(photos, chosen);
   const all = [imageUrl, ...rest].filter(Boolean);
   let room = ROOM;
   const kept = all.filter((url) => { room -= url.length; return room > 0; });
-  return { step, value, wish, photos: kept, lost: all.length - kept.length };
+  return { step, value, wish, batch, photos: kept, lost: all.length - kept.length };
 };
 
 /**
- * はじめの形 { step, value, photos, list, wish, resumed, lost }。前の控え・考え中のもの・まっさら の順に見る。
+ * はじめの形 { step, value, photos, list, batch, wish, resumed, lost }。前の控え・考え中のもの・まっさら の順に見る。
  *   step … 'pick' 写真を選ぶ / 'ask' 1 着か、べつべつかを聞く / 'many' べつべつの服 / 'one' 1 着の登録
  *   list … まだ、どの服の写真か決めていないもの（ask と many で使う）
+ *   batch … まとめて登録するときの { year 購入年, read AIに名前や色を入れてもらうか }
  *   lost … 控えに入らず、もう一度選んでもらう写真の枚数
  */
 export const firstState = (draft, wish) => {
-  const none = { step: 'pick', value: blankItem(), photos: [], list: [], wish: '', resumed: false, lost: 0 };
+  const none = { step: 'pick', value: blankItem(), photos: [], list: [], batch: { year: presetYear(''), read: true }, wish: '', resumed: false, lost: 0 };
   if (draft?.value && Array.isArray(draft.photos)) {
     const photos = draft.photos.map((image) => newPhoto({ image }));
     const value = { ...none.value, ...draft.value };
-    const again = { ...none, value, resumed: true, lost: draft.lost || 0 };
+    const again = { ...none, value, batch: { ...none.batch, ...draft.batch }, resumed: true, lost: draft.lost || 0 };
     if (photos.length && ['ask', 'many'].includes(draft.step)) return { ...again, step: draft.step, list: photos };
     if (photos.length || !isUntouched(value)) return { ...again, step: 'one', photos, wish: draft.wish || '' };
   }

@@ -89,7 +89,7 @@ export const lastTimes = (events, date, notes, worn) => {
 const NEAR_DAYS = 7;
 /**
  * 服を選ぶときに、すぐ入れられる組。[{ name, date, itemIds }]
- * 前の同じ行事・いちばん近い前の日・1年前の今ごろの順。can(id) が false の服（手放した服など）は入れない。
+ * 前の同じ行事・いちばん近い前の日・去年の今ごろの順。can(id) が false の服（手放した服など）は入れない。
  */
 export const quickSets = ({ date, today, events, notes, worn, can }) => {
   const near = Array.from({ length: NEAR_DAYS }, (_, n) => shiftDays(date, -n - 1)).find((d) => worn.has(d));
@@ -97,7 +97,7 @@ export const quickSets = ({ date, today, events, notes, worn, can }) => {
   const list = [
     ...lastTimes(events, date, notes, worn).map((past) => ({ ...past, name: `前の${past.events.join('・')}` })),
     ...(near ? [{ name: nearName, date: near, itemIds: worn.get(near) }] : []),
-    ...lastYear(worn, date).slice(0, 1).map((past) => ({ ...past, name: '1年前の今ごろ' })),
+    ...lastYear(worn, date).slice(0, 1).map((past) => ({ ...past, name: '去年の今ごろ' })),
   ];
   // 同じ服の組が 2 つ並ぶと、片方を押したときに両方が選ばれて見える。先に出るほうだけを残す。
   return list.map(({ name, date: d, itemIds }) => ({ name, date: d, itemIds: itemIds.filter(can) }))
@@ -109,12 +109,18 @@ const byKeys = (keys) => (a, b) => { const [x, y] = [keys.get(a.id), keys.get(b.
 const suits = (item, season) => !item.seasons.length || item.seasons.includes(season);
 
 const AROUND = 45;
-/** 服を選ぶ一覧の並び。その日の季節の服を前に。その中では、手元にあって、その日のころによく着ている服を前にする。 */
+/**
+ * 服を選ぶ一覧の並び。その日の季節の服と、その日のころに着ている服を前に。その中では、手元にあって、よく着ている順にする。
+ * 季節だけで分けると、3 月 1 日になったとたん、きのうまで着ていた冬の服が、春の服ぜんぶの後ろへ回る。
+ */
 export const pickOrder = (items, wears, date) => {
   const season = seasonNow(fromYmd(date));
   const [from, to] = [shiftDays(date, -AROUND), shiftDays(date, AROUND)];
   const often = (i) => (wears.get(i.id)?.dates || []).filter((d) => d >= from && d <= to).length;
-  return [...items].sort(byKeys(new Map(items.map((i) => [i.id, [suits(i, season) ? 0 : 1, isAtHand(i) ? 0 : 1, -often(i), -wearCount(wears, i.id), -i.createdAt]]))));
+  return [...items].sort(byKeys(new Map(items.map((i) => {
+    const n = often(i);
+    return [i.id, [n || suits(i, season) ? 0 : 1, isAtHand(i) ? 0 : 1, -n, -wearCount(wears, i.id), -i.createdAt]];
+  }))));
 };
 
 /** コーデを選ぶ一覧の並び。その日の季節に合うもの、★の多いもの、新しいものの順。 */

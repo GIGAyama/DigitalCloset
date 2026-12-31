@@ -21,7 +21,7 @@ const said = { agreed: false, off: false };
  *   form / touched   … 入力欄と、自分で何か決めたか（書いた・写真を直した）
  *   ai / answer      … 読みとりの進みぐあいと、答え { done, textFailed, twins 似た服の ID, seen 見た写真と結果 }
  *   add / remove / putBack / change / choose … 写真を足す・外す・戻す・直す・一覧に使う
- *   replace(写真)     … 写真を選びなおす。自分で書いたものは残る / begin(写真) … まっさらにして、この写真から始める
+ *   replace(写真, 値) … 写真を選びなおす。自分で書いたものは残る / begin(写真) … まっさらにして、この写真から始める
  *   load({ … })      … まるごと入れかえる。省いたものは、まっさらになる
  *   start() / read() … 読みとりを始める。start は、前に断られていれば何もしない
  *   quit()           … いまの読みとりをやめる / settled() … 終わるのを待つ
@@ -80,9 +80,9 @@ export const useNewItem = (seed) => {
     form.reset(value); setPhotos(list); setChosen(id); setTouched(by); setAnswer(NONE);
     return quit();
   };
-  const replace = async (list) => {
+  const replace = async (list, more) => {
     const mine = withoutMade(withoutMade(form.value, filled.current), form.guess?.made || {});
-    await load({ value: mine, photos: list, touched });
+    await load({ value: { ...mine, ...more }, photos: list, touched });
     start(list);
   };
   /** 前のものは残さずに、この写真から始める。 */

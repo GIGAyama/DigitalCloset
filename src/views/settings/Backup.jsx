@@ -110,7 +110,8 @@ export function Backup() {
   });
   const post = async () => {
     try {
-      await navigator.share({ files: [ready], title: 'デジタルワードローブの記録' });
+      // title は付けない。iPhone で「ファイルに保存」を選ぶと、題だけの文字のファイルも、いっしょに保存される。
+      await navigator.share({ files: [ready] });
       markBackup();
       setParcel(null);
       showToast('送りました', 'success');

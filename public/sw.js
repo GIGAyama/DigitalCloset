@@ -89,13 +89,15 @@ self.addEventListener('fetch', (e) => {
   // 外の宛先には関わらない（このアプリは外へ通信しない）
   if (url.origin !== location.origin) return;
 
-  // 画面遷移は network-first。更新をすぐ届け、圏外なら手元の控えを出す
+  // 画面遷移は network-first。更新をすぐ届け、圏外なら手元の控えを出す。
+  // 規約などのページは控えていないので、つながっていないことを伝える（アプリを出すと、押した先とちがう画面になる）
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
         return await fetch(req);
       } catch {
-        return (await caches.match('./index.html'))
+        const home = new URL('./', self.registration.scope).pathname;
+        return ([home, `${home}index.html`].includes(url.pathname) && await caches.match('./index.html'))
           || (await caches.match('./offline.html'))
           || Response.error();
       }

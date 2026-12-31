@@ -5,7 +5,7 @@
  * 点の高いものを選ぶ。理由の文は、実際に点になったことだけから書く。
  * 端末の中の計算だけなので、何回使っても無料で、待ち時間もない。
  */
-import { daysUnworn, isAtHand, seasonNow } from '../lib/items.js';
+import { countBy, daysUnworn, isAtHand, seasonNow } from '../lib/items.js';
 import { ymd } from '../lib/date.js';
 import { SLOTS, TYPES, PATTERNS, SEASONS, groupInText, slotInText, typeInText, typesInText } from './catalog.js';
 import { NEUTRALS, canonicalColor, colorsInText } from './color.js';
@@ -358,11 +358,12 @@ export const explain = (parts, req, liked = new Set(), idle = new Map(), base = 
  *   items … 服。手放したものも入れて渡す（すすめないが、「合わない」と答えた組に何が入っていたかを見る）
  *   base  … 必ず入れる服（profile の形）。無ければ null
  *   seen  … もう見せた組み合わせ（服の ID の並び）。同じものを 2 度出さない
+ *   past  … 前の日までに見せた組み合わせ。ほかにあれば、そちらを先にする（着た記録が同じだと、毎日同じ組から始まってしまう）
  * 「合わない」と答えた組み合わせ（coords の hidden）も、もう出さない。
  * 洗濯中やしまってある服は使わない（base に選んだ服は別）。
  * 返り値は [{ parts, itemIds, reason }]。どの案にも当てはまる注意があれば、配列の note に入れる。
  */
-export const suggest = ({ request = '', items, coords = [], wears = null, today = ymd(), base = null, seen = [], count = 3, looks = new Map(), now = new Date() }) => {
+export const suggest = ({ request = '', items, coords = [], wears = null, today = ymd(), base = null, seen = [], past = [], count = 3, looks = new Map(), now = new Date() }) => {
   const usable = items.filter((i) => isAtHand(i) || i.id === base?.id);
   const closet = usable.map((i) => profile(i, looks.get(i.id)));
   const byId = new Map(closet.map((p) => [p.id, p]));
@@ -370,12 +371,17 @@ export const suggest = ({ request = '', items, coords = [], wears = null, today 
   const req = readRequest(request, now);
   const liked = likedPairs(coords);
   const { tired, idle } = turnsOf(closet, usable, wears, req, today);
+  for (const [id, n] of countBy(past, (ids) => ids)) if (['tops', 'bottoms', 'dress'].includes(byId.get(id)?.slot)) tired.set(id, Math.max(tired.get(id) || 0, Math.min(n * 0.15, 0.5)));
   const refused = coords.filter((c) => c.hidden && c.itemIds.every((id) => byId.has(id))).map((c) => c.itemIds);
-  const shown = new Set([...seen, ...refused].map((ids) => core(ids.map((id) => byId.get(id) || (from?.id === id ? from : null)).filter(Boolean))));
+  const cores = (sets) => sets.map((ids) => core(ids.map((id) => byId.get(id) || (from?.id === id ? from : null)).filter(Boolean)));
+  const shown = new Set(cores([...seen, ...refused]));
+  const before = new Set(cores(past));
   const all = new Map(items.map((i) => [i.id, i]));
   const disliked = dislikedSets(coords, byId, (id) => (byId.get(id) || (all.has(id) ? profile(all.get(id)) : null))?.slot);
   const skip = (parts) => shown.has(core(parts)) || disliked.some((ids) => ids.every((id) => parts.some((p) => p.id === id)));
-  const list = buildOutfits(closet, { base: from, req, liked, count, tired, idle, skip }).map(({ parts }) => ({ parts, itemIds: parts.map((p) => p.id), reason: explain(parts, req, liked, idle, from?.id) }));
+  const build = (no) => buildOutfits(closet, { base: from, req, liked, count, tired, idle, skip: no });
+  const fresh = before.size ? build((parts) => skip(parts) || before.has(core(parts))) : [];
+  const list = (fresh.length ? fresh : build(skip)).map(({ parts }) => ({ parts, itemIds: parts.map((p) => p.id), reason: explain(parts, req, liked, idle, from?.id) }));
   const off = from && list.length && list.every((o) => isOff(from, req, o.parts));
   return Object.assign(list, { note: off ? offNote([from], req) : '' });
 };

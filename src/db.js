@@ -101,16 +101,15 @@ export const readAllPhotos = async () => (await all(MORE, [PHOTOS]))[0];
 
 /**
  * 直したところだけを、前の値に戻す関数を作る。old … 直す前 / next … 直したあと
- * 前の値を丸ごと書きもどすと、そのあとに変えた別の項目（お気に入りなど）まで、だまって消える。
+ * 前の値を丸ごと書きもどすと、そのあとに変えたもの（ほかの項目や、同じ欄に打ちなおした値）まで、だまって消える。
+ * 直した日時も、そのあとに何も変わっていなければ戻る。残すと、同じファイルを読みこみなおしたとき、どちらが新しいか分からなくなる。
  */
 export const backTo = (old, next) => {
-  const changed = [...new Set([...Object.keys(old), ...Object.keys(next)])]
-    .filter((k) => k !== 'updatedAt' && JSON.stringify(old[k]) !== JSON.stringify(next[k]));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = [...new Set([...Object.keys(old), ...Object.keys(next)])].filter((k) => !same(old[k], next[k]));
   return (now) => {
     const back = { ...now };
-    // そのあとに直していなければ、直した日時も戻す。残すと、同じファイルを読みこみなおしたとき、どちらが新しいか分からなくなる。
-    const keys = now.updatedAt === next.updatedAt ? [...changed, 'updatedAt'] : changed;
-    for (const k of keys) if (k in old) back[k] = old[k]; else delete back[k];
+    for (const k of changed) if (same(now[k], next[k])) { if (k in old) back[k] = old[k]; else delete back[k]; }
     return back;
   };
 };

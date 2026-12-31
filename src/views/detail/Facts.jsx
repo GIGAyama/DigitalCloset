@@ -36,12 +36,12 @@ export function Numbers({ item }) {
       <Stats>
         <Stat label="着た回数" value={`${count}回`} note={item.wornBefore > 0 && <>うち登録前<span className="inline-block">（約{item.wornBefore}回）</span></>} />
         <Stat label="最後に着た日" value={last ? ago(last, today) : '－'} note={last ? jpDate(last, today) : count || item.disposedAt ? '記録がありません' : 'まだ着ていません'} />
-        {item.price !== null && <Stat label="1回あたり" value={yen(each)} note={each === null && !item.disposedAt && '着ると、ここに出ます'} />}
-        {item.price !== null && <Stat label="価格" value={yen(item.price)} />}
+        {item.price !== null && <Stat label="1回あたり" value={yen(each)} note={each !== null ? '値段÷着た回数' : !item.disposedAt && '着ると、ここに出ます'} />}
+        {item.price !== null && <Stat label="値段" value={yen(item.price)} />}
         {item.purchaseYear && <Stat label="購入年" value={`${item.purchaseYear}年`} note={item.disposedAt ? '' : old > 0 ? `${old}年前` : old === 0 && 'ことし'} />}
         {next && !item.disposedAt && <Stat label="次に着る予定" value={ago(next, today)} note={jpDate(next, today)} />}
       </Stats>
-      {item.price === null && <Button size="sm" kind="tint" data-nav="price" onClick={() => go({ view: 'edit', id: item.id, focus: 'price' })} className="mt-4 text-left">値段を入れると、1回あたりが分かります</Button>}
+      {item.price === null && <Button size="sm" kind="tint" data-nav="price" onClick={() => go({ view: 'edit', id: item.id, focus: 'price' })} className="mt-4 text-left">値段を入れると、1回着るのにいくらかが分かります</Button>}
     </Card>
   );
 }

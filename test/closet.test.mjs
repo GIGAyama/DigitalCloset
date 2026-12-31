@@ -114,6 +114,14 @@ test('着た回数は、同じ日を 1 回と数え、先の日付（着る予�
   assert.equal(daysUnworn(item('a'), w, TODAY), 11);
 });
 
+test('着る季節になったばかりの服は、1 か月は「しばらく着ていない」に入れない', () => {
+  const [w, coat, tee] = [new Map(), item('c', { seasons: ['秋', '冬'] }), item('t', { seasons: ['春', '夏', '秋'] })];
+  const idle = (i, day) => isIdle({ ...i, createdAt: 1 }, w, day);
+  assert.deepEqual(['2027-02-28', '2027-03-01', '2027-03-29', '2027-03-30'].map((d) => idle(tee, d)), [false, false, false, true]);
+  assert.deepEqual(['2027-02-28', '2027-03-01'].map((d) => idle(coat, d)), [true, false]);
+  assert.equal(idle(item('n', { seasons: [] }), '2027-03-01'), true, '季節を選んでいない服は、いつでも数える');
+});
+
 test('登録する前に着た回数を足す', () => {
   const suit = item('s', { price: 30000, wornBefore: 59.6 });
   assert.equal(wearStats([], [suit], TODAY).get('s').count, 60);
@@ -325,6 +333,7 @@ test('元に戻すと、直した項目だけが前の値に戻る（そのあ�
   const back = backTo(old, edited)({ ...edited, favorite: true, updatedAt: 9 });
   assert.deepEqual(back, { ...old, favorite: true, updatedAt: 9 });
   assert.deepEqual(backTo(old, edited)(edited), old, 'そのあとに直していなければ、直した日時も元のまま');
+  assert.equal(backTo(old, edited)({ ...edited, price: 6500, updatedAt: 9 }).price, 6500, 'そのあとに打ちなおした値は、残す');
   // 直したときに初めてできた項目は、項目ごと無くなる。
   assert.deepEqual(backTo({ id: 'n' }, { id: 'n', memo: '運動会' })({ id: 'n', memo: '運動会', feel: 'hot' }), { id: 'n', feel: 'hot' });
 });

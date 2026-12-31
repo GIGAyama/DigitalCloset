@@ -63,7 +63,7 @@ export const CheckCard = memo(function CheckCard({ item, card, on }) {
           <div className="px-3.5 pb-3.5 space-y-3">
             <SeasonToggle value={value.seasons} onChange={(v) => set('seasons')(SEASONS.filter((s) => v.includes(s)))} />
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-2">
-              <Field label="価格（円）" error={errors.price}><input inputMode="numeric" data-field="price" aria-invalid={Boolean(errors.price)} value={value.price ?? ''} onChange={(e) => set('price')(e.target.value)} placeholder="例: 3990" className={cx(inputClass, 'bg-white')} /></Field>
+              <Field label="値段（円）" error={errors.price}><input inputMode="numeric" data-field="price" aria-invalid={Boolean(errors.price)} value={value.price ?? ''} onChange={(e) => set('price')(e.target.value)} placeholder="例: 3990" className={cx(inputClass, 'bg-white')} /></Field>
               <Field label="購入年" error={errors.purchaseYear}><input inputMode="numeric" maxLength={8} data-field="purchaseYear" aria-invalid={Boolean(errors.purchaseYear)} value={value.purchaseYear} onChange={(e) => set('purchaseYear')(e.target.value)} placeholder="不明" className={cx(inputClass, 'bg-white')} /></Field>
             </div>
           </div>

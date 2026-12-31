@@ -75,12 +75,12 @@ test('すぐ入れられる組は、前の行事・前の日・1年前の順。�
   const notes = [tidyNote({ date: '2026-12-17', events: ['懇談会'] })];
   const worn = wornByDay([log('a', '2026-12-17'), log('x', '2026-12-17'), log('b', '2026-12-30'), log('c', '2025-12-29'), log('d', '2026-01-01')]);
   const sets = (more) => quickSets({ date: TODAY, today: TODAY, events: ['懇談会'], notes, worn, can: (id) => id !== 'x', ...more });
-  assert.deepEqual(sets(), [{ name: '前の懇談会', date: '2026-12-17', itemIds: ['a'] }, { name: 'きのうの服', date: '2026-12-30', itemIds: ['b'] }, { name: '1年前の今ごろ', date: '2026-01-01', itemIds: ['d'] }]);
-  assert.deepEqual(sets({ events: [], can: (id) => id === 'c' }), [], '1年前の今ごろは、いちばん近い日だけ');
-  assert.deepEqual(sets({ date: '2026-12-24' }).map((s) => s.name), ['前の懇談会', '1年前の今ごろ'], '前の行事と前の日が同じ日なら、1 つだけ出す');
-  assert.deepEqual(sets({ date: '2026-12-24', events: [] }).map((s) => s.name), ['前に着た服', '1年前の今ごろ']);
+  assert.deepEqual(sets(), [{ name: '前の懇談会', date: '2026-12-17', itemIds: ['a'] }, { name: 'きのうの服', date: '2026-12-30', itemIds: ['b'] }, { name: '去年の今ごろ', date: '2026-01-01', itemIds: ['d'] }]);
+  assert.deepEqual(sets({ events: [], can: (id) => id === 'c' }), [], '去年の今ごろは、いちばん近い日だけ');
+  assert.deepEqual(sets({ date: '2026-12-24' }).map((s) => s.name), ['前の懇談会', '去年の今ごろ'], '前の行事と前の日が同じ日なら、1 つだけ出す');
+  assert.deepEqual(sets({ date: '2026-12-24', events: [] }).map((s) => s.name), ['前に着た服', '去年の今ごろ']);
   assert.deepEqual(sets({ date: '2026-12-18', events: [] }).map((s) => s.name)[0], '前の日の服');
-  assert.deepEqual(sets({ date: '2026-12-25', events: [] }).map((s) => s.name), ['1年前の今ごろ'], '8 日より前は、前の日として出さない');
+  assert.deepEqual(sets({ date: '2026-12-25', events: [] }).map((s) => s.name), ['去年の今ごろ'], '8 日より前は、前の日として出さない');
   assert.deepEqual(sets({ date: '2026-06-01', events: [] }), [], '近い日に何も無い');
   const more = wornByDay([log('b', TODAY)]);
   assert.deepEqual(quickSets({ date: '2027-01-01', today: TODAY, events: [], notes, worn: more, can: () => true }).map((s) => s.name), ['きょうの服']);
@@ -94,6 +94,9 @@ test('選ぶ一覧は、その日の季節によく着る服が先', () => {
   const wears = wearStats(logs, items, TODAY);
   assert.deepEqual(pickOrder(items, wears, TODAY).map((i) => i.id), ['knit', 'coat', 'jeans', 'new', 'wash', 'summer'], '洗濯中の服は、手元の服のあと');
   assert.deepEqual(pickOrder(items, wears, '2026-07-10').map((i) => i.id), ['summer', 'jeans', 'new', 'wash', 'knit', 'coat'], '夏の日を選べば、夏の服が先');
+  // 3 月になった次の日も、このところ着ている冬の服を、春の服の後ろへ回さない。
+  const march = [item('spring', { seasons: ['春'], createdAt: 9 }), item('boots', { seasons: ['冬'] }), item('down', { seasons: ['冬'] })];
+  assert.deepEqual(pickOrder(march, wearStats([log('boots', '2027-02-20'), log('boots', '2027-02-24')], march, '2027-03-02'), '2027-03-02').map((i) => i.id), ['boots', 'spring', 'down']);
   const coords = [{ id: 'hot', itemIds: ['summer', 'jeans'], rating: 5 }, { id: 'warm', itemIds: ['knit', 'jeans'], rating: 3, createdAt: 1 }, { id: 'warm2', itemIds: ['coat', 'gone'], rating: 3, createdAt: 2 }, { id: 'best', itemIds: ['coat', 'jeans'], rating: 4 }].map(tidyCoord);
   assert.deepEqual(coordOrder(coords, mapOf(items), TODAY).map((c) => c.id), ['best', 'warm2', 'warm', 'hot']);
 });
