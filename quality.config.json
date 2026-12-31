@@ -18,6 +18,13 @@
     "public/icons/**",
     "public/favicon.png"
   ],
+  "securityExceptions": [
+    {
+      "rule": "external-runtime-host",
+      "value": "api.open-meteo.com",
+      "reason": "天気予報に合わせてコーデを選ぶため。都市を選んだ人の端末だけが、都市の位置（緯度・経度を 0.01 度まで）を送る。服・写真・記録は送らない。登録もキーも要らない（2027-01-01）"
+    }
+  ],
   "notApplicable": {
     "presentationMode": "一斉授業で使うアプリではない（個人が自分の持ち物を管理する道具）",
     "printCss": "印刷して配る使い方をしない。必要になったら §2-12 を入れる",

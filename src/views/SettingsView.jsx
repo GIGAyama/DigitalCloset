@@ -12,6 +12,7 @@ import { InstallGuide } from '../ui/InstallGuide.jsx';
 import { SHORTCUTS } from '../ui/shortcuts.js';
 import { useToast } from '../ui/toast.jsx';
 import { Backup } from './settings/Backup.jsx';
+import { Forecast } from './settings/Forecast.jsx';
 import { Options } from './settings/Options.jsx';
 import { Refused } from './settings/Refused.jsx';
 import { GoRow, Joined, Lead } from './settings/parts.jsx';
@@ -121,7 +122,7 @@ export default function SettingsView({ at }) {
   return (
     <Page width="max-w-xl lg:max-w-5xl">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5 lg:items-start max-[279px]:[&_section]:p-3">
-        <div className="grid grid-cols-1 gap-4 lg:gap-5"><InstallGuide /><div ref={backup} className="scroll-mt-3"><Backup /></div><Places /></div>
+        <div className="grid grid-cols-1 gap-4 lg:gap-5"><InstallGuide /><div ref={backup} className="scroll-mt-3"><Backup /></div><Places /><Forecast /></div>
         <div className="grid grid-cols-1 gap-4 lg:gap-5"><Options /><Ai /><Keys /><About /></div>
       </div>
     </Page>

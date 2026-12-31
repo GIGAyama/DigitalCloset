@@ -148,6 +148,17 @@ export const dayIn = (t, today) => {
   return shiftDays(today, -(((fromYmd(today).getDay() - week + 6) % 7) + 1));
 };
 
+/** 「きょう」「あした」「土曜日」のような、これから着る日。書いてなければ空文字。 */
+export const wearDay = (t, today) => {
+  const near = [[0, /きょう|今日|本日/], [2, /あさって|明後日/], [1, /あした|明日/]].find(([, re]) => re.test(t));
+  if (near) return shiftDays(today, near[0]);
+  const week = '日月火水木金土'.indexOf(t.match(/([日月火水木金土])曜/)?.[1] || '？');
+  if (week < 0 || isPast(t)) return '';
+  return t.includes('来週') ? shiftDays(weekStart(today), week + 7) : shiftDays(today, (week - fromYmd(today).getDay() + 7) % 7);
+};
+/** 天気そのものを聞いているか。「雨が降る日のコーデは？」は、服の質問。 */
+export const isSky = (t) => !isPicking(t) && /(?:天気(?:予報)?|気温)(?:は|は何度?|はどう|を教えて)?[?？]?$|(?:雨|雪)(?:は|が|って)?、?(?:降[るり]|ふ[るり])|傘(?:は|が|を|って)?、?(?:いる|要る|必要|持)/.test(t);
+
 /** 「半年」「3か月以上」「2週間」を、日数で。書いてなければ null。 */
 export const lengthIn = (t) => {
   const m = t.match(/(?:^|\D)(半|\d{1,3}|[一二三])\s*(年|[かカヶヵケ]月|週間|日)(?:間|以上|も|くらい|ぐらい|ほど|前|着|履|は)/);

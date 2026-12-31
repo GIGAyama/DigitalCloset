@@ -12,7 +12,7 @@ import { readPage } from './ai/page.js';
 import { cropPhoto, findPhoto } from './ai/crop.js';
 import { similarity } from './ai/similarity.js';
 import { candidates, judgePurchase, missingOptions, reading, recreate, toMetadata } from './ai/advice.js';
-import { answer } from './ai/chat.js';
+import { answer, dayToWear } from './ai/chat.js';
 import { suggest } from './ai/style.js';
 import { TYPES } from './ai/catalog.js';
 
@@ -104,20 +104,31 @@ export const findTwins = async (seen, items) => {
  * items は、「合わない」と答えた組み合わせに、手放した服が入っていたかを見るために使う。
  */
 
-/** 相談に答える。{ text, groups: [{ kind: 'outfit' | 'items', itemIds, reason }], unsure } */
-export const askChat = async ({ question, image = null, history = [], closet }) => answer({
-  text: question, history, look: image ? (await look(image))[0] : null, items: closet.active, all: closet.items, coords: closet.coords, wears: closet.wears, wearLogs: closet.wearLogs, notes: closet.notes, today: closet.today,
-});
+/**
+ * 相談に答える。{ text, groups: [{ kind: 'outfit' | 'items', itemIds, reason }], unsure, forecast }
+ * forecastOn(日付) … 天気予報 { name 都市, day } を返す関数（weather/store.js）。「きょうのコーデは？」のように、日にちの書いてある質問でだけ呼ぶ
+ */
+export const askChat = async ({ question, image = null, history = [], closet, forecastOn }) => {
+  const { today } = closet;
+  const date = image ? '' : dayToWear({ text: question, history, today });
+  const sky = date && await forecastOn(date);
+  return answer({
+    text: question, history, look: image ? (await look(image))[0] : null, sky: sky ? { date, ...sky } : null,
+    items: closet.active, all: closet.items, coords: closet.coords, wears: closet.wears, wearLogs: closet.wearLogs, notes: closet.notes, today,
+  });
+};
 
 /**
- * コーデを組む。{ outfits: [{ itemIds, reason }], note } を返す。よいものから count 組まで。
+ * コーデを組む。{ outfits: [{ itemIds, rows, reason, memo }], note } を返す。よいものから count 組まで。
+ *   rows … 外から見える服の ID を、上と下の 2 段に分けたもの / memo … 保存して残すほうの理由（その日の天気のことをのぞいたもの）
  *   base … 必ず入れる服。null なら、おまかせ / request … 「寒い日の仕事」のような要望
+ *   weather … その日の天気予報（weather/forecast.js の dayWeather()）。無ければ、いまの季節で考える
  *   seen … もう見せた組み合わせ（服の ID の並び）。同じものは出さない / past … 前の日までに見せたもの。ほかにあれば出さない
  *   note … どの案にも当てはまる注意（主役の服が季節に合わない、など）。無ければ空
  */
-export const askStylist = async ({ base = null, request = '', seen = [], past = [], count = 3, closet }) => {
-  const list = suggest({ base, request, seen, past, count, items: closet.items, coords: closet.coords, wears: closet.wears, today: closet.today });
-  return { outfits: list.map(({ itemIds, reason }) => ({ itemIds, reason })), note: list.note };
+export const askStylist = async ({ base = null, request = '', weather = null, seen = [], past = [], count = 3, closet }) => {
+  const list = suggest({ base, request, weather, seen, past, count, items: closet.items, coords: closet.coords, wears: closet.wears, today: closet.today });
+  return { outfits: list.map(({ itemIds, rows, reason, memo }) => ({ itemIds, rows, reason, memo })), note: list.note };
 };
 
 const lookAtCloset = async (items) => { const looks = await lookAtItems(items); pruneLooks(items); return looks; };

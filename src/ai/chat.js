@@ -5,7 +5,7 @@
  *    分からない質問に、それらしい答えを作らない（聞き方の例を出す）。読みとれなかった言葉があれば、そのことも伝える。
  *
  * 上から順に当てはめ、はじめに当たったものが答えになる：
- *   あいさつ → しみ・手入れ → 記録 → 服のこと → 前のコーデの続き → 数・お金 → 整理・買い足し → 色 → 合わせる服 → コーデ
+ *   あいさつ → しみ・手入れ → 天気 → 記録 → 服のこと → 前のコーデの続き → 数・お金 → 整理・買い足し → 色 → 合わせる服 → コーデ
  */
 import { TYPES, SLOTS, careFor, groupInText, isType, slotInText, typeInText } from './catalog.js';
 import { costPerWear, daysUnworn, isAtHand, seasonNow, wearCount, yen } from '../lib/items.js';
@@ -15,7 +15,7 @@ import { toMetadata } from './advice.js';
 import { helpWith, isCare } from './care.js';
 import { NEUTRALS, colorInText } from './color.js';
 import { colorFit, matchingColors, mergeRequest, profile, readAs, readRequest, suggest } from './style.js';
-import { AGAIN, BEYOND, COUNTING, ELSE, HAVING, MONEY, NAMED, amountIn, dayIn, hasLeftover, isFollow, isPast, isPicking, lengthIn, mentioned, narrow, nthIn, outfitAsks, spanIn, threadOf } from './ask.js';
+import { AGAIN, BEYOND, COUNTING, ELSE, HAVING, MONEY, NAMED, amountIn, dayIn, hasLeftover, isFollow, isPast, isPicking, isSky, lengthIn, mentioned, narrow, nthIn, outfitAsks, spanIn, threadOf, wearDay } from './ask.js';
 
 const q = (p) => `「${p.name}」`;
 /** 答えの形。groups は、文といっしょに写真で見せる服の並び。 */
@@ -35,7 +35,7 @@ const HOWTO = [
   [/(?:登録|追加|入れ)(?:の)?(?:し方|しかた|方法|やり方|仕方|かた)|どうやって(?:登録|追加)/, 'クローゼットの画面の「＋」を押し、服の写真を選ぶと登録できます。写真を何枚もいっしょに選ぶと、まとめて登録できます。店の商品ページの画面写真を選ぶと、名前・ブランド・値段・素材も読みとります。'],
   [/(?:記録|着た日)(?:の)?(?:し方|しかた|方法|やり方|仕方|つけ方|付け方)|どうやって記録/, '服の詳細の「きょう着た」を押すか、「カレンダー」で日付を選んで「服を選ぶ」から記録できます。'],
   [/バックアップ|機種変|端末を(?:かえ|変え|替え)|引き?継ぎ|(?:書き出|読みこ|読み込)[^、。]{0,4}(?:方|かた|方法)/, '「設定」の「書き出す」で、服の写真と記録を 1 つのファイルに保存できます。新しい端末では、同じ所の「書き出したファイルを読みこむ」で、そのファイルを選びます。'],
-  [/(?:無料|有料|お金がかか|料金|課金)|(?:写真|データ|情報)[^。]{0,8}(?:送ら|送信|外に|外へ|漏れ|もれ)/, '写真も質問も、この端末の中だけで調べています。外へは送らないので、何回使っても無料です。'],
+  [/(?:無料|有料|お金がかか|料金|課金)|(?:写真|データ|情報)[^。]{0,8}(?:送ら|送信|外に|外へ|漏れ|もれ)/, '写真も質問も、この端末の中だけで調べています。外へは送らないので、何回使っても無料です。天気予報の都市を選んだときだけ、その都市の位置を、予報を取るために送ります。'],
 ];
 
 // 「これ買っていい？」。手持ちの服とくらべて答える画面が、別にある。
@@ -361,9 +361,26 @@ const wornBefore = (t, { today, wearLogs, closet }) => {
   return ids.size ? { ids, name: day ? `${jpDate(day, today)}に` : `${span.name}` } : null;
 };
 
+// --- 天気予報 ---------------------------------------------------------------
+const tidy = (text) => String(text).normalize('NFKC').trim();
+/** 天気予報の要る質問なら、その日付。要らなければ空文字。「ほかには？」のような続きの質問は、もとの質問までさかのぼる。 */
+export const dayToWear = ({ text, history = [], today = ymd(), now = new Date() }) => {
+  const t = tidy(text);
+  const thread = AGAIN.test(t) || isFollow(t, now) ? threadOf(history, now).reverse() : [];
+  return [t, ...thread].map((x) => wearDay(x, today)).find(Boolean) || (isSky(t) ? today : '');
+};
+const forecastText = ({ date, name, day }, today) => `${ago(date, today)}の${name}は「${day.text}」、最高${day.max}度・最低${day.min}度の予報です。`;
+/** 「きょうの天気は？」「傘は要る？」。予報があるときだけ答える。 */
+const fromSky = (t, { sky, today }) => {
+  if (!isSky(t)) return null;
+  if (!sky) return { ...say('その日の天気予報は、見られませんでした。「コーデ」の画面で都市を選んでおくと、きょうから7日分の天気に答えます。'), unsure: true };
+  const { rain, snow, maybe, chance } = sky.day;
+  return { ...say([forecastText(sky, today), snow ? '雪に備えて、足元はすべりにくい靴が安心です。' : rain ? '傘を持って出かけてください。' : maybe ? '折りたたみ傘があると安心です。' : '傘は、いらなさそうです。', chance !== null && `降水確率は、いちばん高い時間で${chance}%です。`].filter(Boolean).join('\n')), forecast: true };
+};
+
 /** コーデを考える。前の話の続きなら、もとの質問に重ねて読む。 */
 const fromStyling = (t, ctx, { again, follow }) => {
-  const { closet, items, history, now, req, picking, offer } = ctx;
+  const { closet, items, history, now, today, req, picking, offer } = ctx;
   // 「帽子をかぶりたい」「ワンピースを使ったコーデ」のように、使いたい服があるとき。
   const [named] = mentioned(req.plain, closet);
   const slot = groupInText(req.plain) || TYPES[typeInText(req.plain)]?.slot;
@@ -379,7 +396,9 @@ const fromStyling = (t, ctx, { again, follow }) => {
   const from = base || before.reverse().map((r) => mentioned(r.plain, closet)[0]).find(Boolean) || null;
   // 「きのう着た服以外で」「先週と同じ服はいや」。その日に着た服のうち、上と下は使わない。
   const worn = wornBefore(t, ctx);
-  const { note, list } = offer({ request: all, base: from, seen, count: amountIn(t) || 2, noted: true, ...(worn && { items: ctx.all.filter((i) => !worn.ids.has(i.id)) }) });
+  // 暑さや寒さが書いてあれば、予報は使わない（「寒い日なら？」は、きょうのことではない）。
+  const sky = all.temp !== null || all.cold || all.hot || all.freezing || all.named ? null : ctx.sky;
+  const { note, list } = offer({ request: all, weather: sky?.day, base: from, seen, count: amountIn(t) || 2, noted: true, ...(worn && { items: ctx.all.filter((i) => !worn.ids.has(i.id)) }) });
   if (!list.length) {
     return say(seen.length ? 'これまでに出したもの以外の組み合わせは、見つかりませんでした。季節や場面を変えて聞いてみてください。'
       : items.filter(isAtHand).length > 1 ? '条件に合う組み合わせを、作れませんでした。季節や色の条件を減らして、もう一度聞いてください。' : '組み合わせを作るには、トップスとボトムスのように、2着以上の登録が必要です。');
@@ -392,20 +411,23 @@ const fromStyling = (t, ctx, { again, follow }) => {
   const as = readAs({ ...all, want: from ? [] : all.want.filter(has) });   // 使う服は、すぐあとの文に名前で出る
   const lead = `${as.length ? `【${as.join('・')}】で考えました。` : ''}${worn ? `${worn.name}着た上下の服を使わない組み合わせです。` : seen.length ? 'ほかの組み合わせです。' : from ? `${q(from)}に合わせるなら、こちらはどうでしょう。`
     : /何回も|同じ.*ばかり|いつもと/.test(t) ? 'この1週間に着た服は後まわしにして、しばらく着ていない服を先に選びました。' : list.length > 2 ? `${list.length}組を考えました。` : 'こんなコーデはどうでしょう。'}`;
-  const vague = !as.length && !from && !worn && !seen.length && !none.length && !/何回も|同じ|いつもと/.test(t) && hasLeftover(t) && '場面や天気は読みとれなかったので、いまの季節に合わせて選びました。「仕事の日」「寒い日」「雨の日」のように書くと、それに合わせます。';
-  return say([none.length && `${none.join('・')}は、手持ちに見つかりませんでした。`, lead, note, vague].filter(Boolean).join('\n'), ...list);
+  const vague = !as.length && !from && !worn && !seen.length && !none.length && !/何回も|同じ|いつもと/.test(t) && hasLeftover(t) && (sky ? '場面は読みとれなかったので、天気に合わせて選びました。「仕事の日」のように書くと、それにも合わせます。'
+    : '場面や天気は読みとれなかったので、いまの季節に合わせて選びました。「仕事の日」「寒い日」「雨の日」のように書くと、それに合わせます。');
+  return { ...say([none.length && `${none.join('・')}は、手持ちに見つかりませんでした。`, sky && forecastText(sky, today), lead, note, vague].filter(Boolean).join('\n'), ...list), ...(sky && { forecast: true }) };
 };
 
 /**
- * 相談に答える。返り値は { text, groups, unsure }。
+ * 相談に答える。返り値は { text, groups, unsure, forecast }。
  *   groups … [{ kind: 'outfit', itemIds, reason } | { kind: 'items', itemIds }]
  *   unsure … 答えられなかったか。画面は、聞き方の例を出す
+ *   forecast … 天気予報を使ったか。画面は、予報の出どころを添える
  * items は手放していない服、all は手放した服も入れたもの（suggest に渡す）。
  * history は前のやりとり [{ role: 'user' | 'model', text, groups }]。
+ * sky は、dayToWear() の日の天気予報 { date, name 都市, day }。無ければ null で、いまの季節に合わせる。
  */
-export const answer = ({ text, history = [], items, all = items, coords = [], wears = null, wearLogs = [], notes = [], today = ymd(), look = null, now = new Date() }) => {
+export const answer = ({ text, history = [], items, all = items, coords = [], wears = null, wearLogs = [], notes = [], today = ymd(), look = null, sky = null, now = new Date() }) => {
   // 「1年以上着ていない」の中の「上着」を、服の種類と読まない。
-  const t = String(text).normalize('NFKC').trim().replace(/以上(?=着)/g, '以上 ');
+  const t = tidy(text).replace(/以上(?=着)/g, '以上 ');
   const closet = items.map((i) => profile(i));
   const req = readRequest(t, now);
   const picking = isPicking(t);
@@ -415,7 +437,7 @@ export const answer = ({ text, history = [], items, all = items, coords = [], we
     const outfits = list.map(({ itemIds, reason }) => ({ kind: 'outfit', itemIds, reason }));
     return noted ? { note: list.note, list: outfits } : outfits;
   };
-  const ctx = { closet, items, all, wears, wearLogs, notes, today, now, history, req, picking, offer };
+  const ctx = { closet, items, all, wears, wearLogs, notes, today, now, history, req, picking, offer, sky };
   if (look) return aboutPhoto(look, t, ctx);
 
   if (t.length < 20 && /^(どうも|本当に)?\s*(ありがと|サンキュ|助かっ|了解|わかり?まし|わかった|なるほど|OK|オッケー)/i.test(t)) return say('どういたしまして。着た日は、服の詳細の「きょう着た」を押しておくと、次からのおすすめがよくなります。');
@@ -426,6 +448,8 @@ export const answer = ({ text, history = [], items, all = items, coords = [], we
   // 「図工で汚れる日のコーデは？」は、しみ抜きではなく服選びの質問。
   const help = !picking && helpWith(t);
   if (help) return say(help);
+  const weatherOnly = fromSky(t, ctx);
+  if (weatherOnly) return weatherOnly;
   const again = AGAIN.test(t);
   const follow = !again && isFollow(t, now) && outfitAsks(history).length > 0;
   const record = !follow && fromRecords(t, ctx);

@@ -13,12 +13,17 @@ import { SelectHead, useSelection } from './closet/SelectHead.jsx';
 import { Tiles } from './closet/Tiles.jsx';
 import { Today } from './closet/Today.jsx';
 import { AddMore, Welcome } from './closet/Welcome.jsx';
-import { keep, keepCount, recall } from './closet/memory.js';
+import { PICKS_BOX, keep, keepCount, pickDay, recall, recallCount } from './closet/memory.js';
 import { LOW, ROOMY, WIDE, useMedia } from './closet/useMedia.js';
 
 // 押してから要るもの。手があいたら読んでおくので、押したときには、たいてい届いている。
 const later = [() => import('./closet/FilterSheet.jsx'), () => import('./closet/SelectBar.jsx')];
 const [FilterSheet, SelectBar] = later.map((load) => lazy(load));
+// おすすめは、服の記録を読んでいる間に取り寄せておき、一覧といっしょに出す。まだ服の無い人には、読ませない。
+// lazy にすると、届いていても、残りの服を並べ終わるまで後まわしになる。取れなかったときは、出さないだけにする。
+let Picks = null;
+const loadPicks = () => import('./closet/Picks.jsx').then((m) => { Picks = m.default; });
+if (recall('picks') !== 'off' && recallCount()?.n > 1) loadPicks().catch(() => {});
 const IDLE_MS = 1500;
 /** 窓の部品を待っている間のしるし。ふつうはすぐ届くので、ちらつかないように、待たせたときだけ見せる。 */
 const Opening = () => <p role="status" className="fixed inset-x-0 bottom-24 z-20 w-fit mx-auto px-4 py-2 rounded-full bg-gray-800 text-white text-sm font-bold shadow-xl fc-outline animate-in fade-in [animation-delay:400ms]">開いています</p>;
@@ -75,6 +80,26 @@ const useTall = (bar, scroller) => {
   }, [bar, scroller]);
   return tall;
 };
+
+/**
+ * その日のおすすめ。出すかどうかは、開いたときと、アプリに戻ったときに決める。
+ * 「着る」を押したとたんに消すと、続けて保存できないので、その場では消さない。
+ */
+function Suggested() {
+  const closet = useCloset();
+  const latest = useRef(closet);
+  latest.current = closet;
+  const [date, setDate] = useState(() => pickDay(closet));
+  const [ready, setReady] = useState(Boolean(Picks));
+  useEffect(() => { if (date && !ready) loadPicks().then(() => setReady(true), () => setDate('')); }, [date, ready]);
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible') setDate(pickDay(latest.current)); };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [closet.today]);
+  return date && (ready ? <Picks date={date} onClose={() => setDate('')} /> : <div className={PICKS_BOX} />);
+}
 
 const FIRST = { big: 40, small: 96 };
 /**
@@ -163,14 +188,22 @@ function Shelf() {
     return () => clearTimeout(id);
   }, []);
 
+  // 上におすすめがある分だけ、一覧は下から始まる。さがすときは、さがす欄を上の端まで送って、結果がすぐ見えるようにする。
+  // part … 一覧の頭が、画面の何分の 1 より下にあれば送るか
+  const raise = useCallback((part = 2) => {
+    const main = scroller.current;
+    const { top, height } = main.getBoundingClientRect();
+    const row = bar.current.offsetHeight ? bar.current : bar.current.firstElementChild;   // 狭い画面では、囲みは場所を取らない
+    if (head.current.getBoundingClientRect().top - top > height / part) main.scrollBy(0, row.getBoundingClientRect().top - top);
+  }, [scroller]);
   // 条件や並びが変わったら、一覧の頭から見せる。下のほうにいたままだと、いちばん合う服が画面の外になる。
   // ほかの画面で条件を変えて来たときも同じ（戻ってきただけなら、元の位置のまま）。
   const [seen, setSeen] = useKept('query', shown);
   useEffect(() => {
     if (seen === shown) return;
     setSeen(shown);
-    if (head.current.getBoundingClientRect().top < scroller.current.getBoundingClientRect().top) head.current.scrollIntoView({ block: 'start' });
-  }, [seen, shown, setSeen, scroller]);
+    if (head.current.getBoundingClientRect().top < scroller.current.getBoundingClientRect().top) head.current.scrollIntoView({ block: 'start' }); else raise();
+  }, [seen, shown, setSeen, scroller, raise]);
 
   // 足した服が見えるところまで送る。いちばん上に入ったときは、一覧の頭（数や並べかえ）から見せる。
   const first = glow.length > 0 && list.find((i) => glow.includes(i.id))?.id;
@@ -235,12 +268,12 @@ function Shelf() {
   return (
     <Page width="max-w-none" className="max-sm:!pt-3 short:!pt-2" bar={choosing && <Suspense fallback={<div className="h-12 short:h-11" />}><SelectBar items={selection.items} onDone={selection.end} /></Suspense>}>
       {/* 2 つ並ぶ幅があれば横に並び、無ければ縦に積む（basis は、それぞれが読める幅）。 */}
-      <div className="flex flex-wrap gap-x-3 gap-y-2 mb-1"><Notice />{!low && <Today />}</div>
+      <div className="flex flex-wrap gap-x-3 gap-y-2 mb-1"><Notice />{!low && <Today />}<Suggested /></div>
 
       {/* 貼りつくのは、狭い画面ではさがす欄だけ。広い画面と横向きのスマホでは、しぼりこみの帯もいっしょに貼りつける。 */}
       <div ref={bar} className={cx('top-0 z-10 bg-gray-50', wide ? 'flex flex-wrap items-center gap-x-3 pt-2' : 'contents short:flex short:flex-wrap short:items-center short:gap-x-2', !tall && (wide ? 'sticky' : 'short:sticky'))}>
         <div className={cx('flex items-center gap-2', wide ? 'basis-full flex-wrap justify-end gap-x-3' : 'top-0 z-10 py-1.5 short:py-1 bg-gray-50 max-sm:-mx-4 max-sm:px-4 short:static short:shrink-0', !wide && !tall && 'sticky', !wide && (choosing ? 'short:max-w-full' : 'short:w-1/2 short:min-w-[min(15rem,100%)]'))}>
-          {choosing ? <SelectHead selection={selection} list={list} /> : <SearchBox query={query} onChange={change} onFilter={() => setFiltering(true)} onDown={() => tiles.current?.focus()} />}
+          {choosing ? <SelectHead selection={selection} list={list} /> : <SearchBox query={query} onChange={change} onFilter={() => setFiltering(true)} onDown={() => tiles.current?.focus()} onTouch={() => raise(3)} />}
           {wide && tools}
         </div>
         {low ? !choosing && <Today /> : strip}

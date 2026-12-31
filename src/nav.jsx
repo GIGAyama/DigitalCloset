@@ -54,8 +54,8 @@ export function NavProvider({ first, children }) {
     };
     const show = (r, i, replace, home) => {
       memory.current.delete(i);
-      // 「服を選ぶ窓も開く」は、いま 1 度だけの指示。履歴に残すと、読みこみ直したときや、しばらくして戻ったときに、ひとりでに開く。
-      put({ i, layer: 0, home: isHome(r) ? i : home === i ? -1 : home, route: { ...r, pick: undefined } }, replace);
+      // 「服を選ぶ窓も開く」「あしたの分を見せる」は、いま 1 度だけの指示。履歴に残すと、読みこみ直したときや、次の日に開いたときにも、そうなる。
+      put({ i, layer: 0, home: isHome(r) ? i : home === i ? -1 : home, route: { ...r, pick: undefined, ahead: undefined } }, replace);
       setRoute(r);
     };
     /** 履歴を動かす。着くのは少しあとで、そのとき onPop が呼ばれる。 */

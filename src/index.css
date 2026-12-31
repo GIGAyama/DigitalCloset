@@ -108,6 +108,8 @@ textarea { word-break: normal; }
 @media (max-height: 420px) { .action-bar { padding-top: 6px; padding-bottom: calc(6px + var(--safe-b)); } }
 /* Tab で移った先が、帯の後ろに隠れないように。 */
 main:has(.action-bar) { scroll-padding-bottom: 6rem; }
+/* さがす欄は、上に貼りついた帯の中にある。帯のぶんの余白を残すと、1 文字目を打ったときに、画面が下へずれる。 */
+main:has([data-search]:focus) { scroll-padding-top: 0 !important; }
 
 /* ---------------------------------------------------------------------------
    タッチと操作

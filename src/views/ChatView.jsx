@@ -12,6 +12,7 @@ import { leave } from '../ui/inbox.js';
 import { Button, cx } from '../ui/index.jsx';
 import { shield } from '../ui/press.js';
 import { useAnnounce, useToast } from '../ui/toast.jsx';
+import { forecastOn } from '../weather/store.js';
 import { Asks } from './chat/Asks.jsx';
 import { Composer } from './chat/Composer.jsx';
 import { Intro, Side } from './chat/Intro.jsx';
@@ -20,7 +21,7 @@ import { Turn } from './chat/Turn.jsx';
 import { MODES } from './chat/modes.js';
 
 const JOBS = {
-  ask: (m, { text, photo }, turns, closet) => m.askChat({ question: text, image: photo?.image || null, history: historyOf(turns), closet }),
+  ask: (m, { text, photo }, turns, closet) => m.askChat({ question: text, image: photo?.image || null, history: historyOf(turns), closet, forecastOn }),
   stopper: (m, { text, photo }, turns, closet) => m.askStopper({ image: photo.image, source: photo.source, note: noteForAi(text), closet }),
   reverse: (m, { text, photo }, turns, closet) => m.askReverse({ image: photo.image, note: text, closet }),
 };
