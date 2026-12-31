@@ -20,10 +20,11 @@ const KINDS = {
   danger: 'bg-red-700 text-white hover:bg-red-800 shadow-sm',
   dangerTint: 'bg-red-50 text-red-700 hover:bg-red-100',
 };
+// とても狭い画面（スマホを 200% に拡大したとき）では、左右の余白をつめる。そのままだと、2 つ並べたボタンが右へはみ出す。
 const SIZES = {
-  lg: 'min-h-[56px] px-5 py-3 text-base rounded-2xl gap-2',
-  md: 'min-h-[48px] px-4 py-2.5 text-sm rounded-xl gap-1.5',
-  sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-lg gap-1 tap-44',
+  lg: 'min-h-[56px] px-5 max-[279px]:px-3 py-3 text-base rounded-2xl gap-2',
+  md: 'min-h-[48px] px-4 max-[279px]:px-2 py-2.5 text-sm rounded-xl gap-1.5',
+  sm: 'min-h-[36px] px-3 max-[279px]:px-2 py-1.5 text-xs rounded-lg gap-1 tap-44',
 };
 // busy（待っているあいだ）は、disabled にしないで、押しても何もしないだけにする。
 // disabled にするとフォーカスが外れて、キーボードの人は、画面の先頭からやり直しになる。

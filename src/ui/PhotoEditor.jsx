@@ -99,7 +99,7 @@ export function PhotoEditor({ src, onDone, onClose }) {
   const level = s ? Math.log(view.k / s.fit) / Math.log(s.fill * MOST / s.fit) : 0;
   return (
     <Dialog open={Boolean(src)} onClose={onClose} sheet title="写真を切り抜く" footer={(
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3 max-[279px]:gap-2">
         <Button className="flex-1" onClick={onClose}>キャンセル</Button>
         <Button kind="main" className="flex-1" disabled={!s} data-save onClick={finish}>この形にする</Button>
       </div>

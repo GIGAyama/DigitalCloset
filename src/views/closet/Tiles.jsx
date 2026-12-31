@@ -16,6 +16,9 @@ const Name = ({ text, small }) => (
   </span>
 );
 
+/** 写真の上の札の字。小さく並べたときの「クリーニング中」だけは、いちばん狭い画面で 1 行に入らないので、「中」を省く。 */
+const Mark = ({ text, small }) => (small && text === 'クリーニング中' ? <>クリーニング<span className="max-[359px]:hidden">中</span></> : cutAt(pieces(text)));
+
 /**
  * 1 着のカード。詳細・お気に入り・AI の 3 つが押せる。
  * ボタンの中にボタンは入れられないので、入れ物の中に並べ、写真の上に重ねて見せる。
@@ -37,7 +40,7 @@ const Tile = memo(function Tile({ item, note, small, fresh, picked, reach, on })
         </span>
         <span className="absolute inset-x-0 top-0 aspect-square pointer-events-none">
           <span className={cx('absolute left-1.5 bottom-1.5 flex flex-col items-start gap-1', small ? 'right-0' : 'right-9')}>
-            {mark.map((text) => <span key={text} className={cx('px-1.5 max-[374px]:px-1 py-0.5 rounded-lg text-white text-xs font-bold leading-snug', text === item.place ? 'bg-gray-800' : 'bg-blue-700')}>{cutAt(pieces(text))}</span>)}
+            {mark.map((text) => <span key={text} className={cx('px-1.5 max-[374px]:px-1 py-0.5 rounded-lg text-white text-xs font-bold leading-snug [overflow-wrap:anywhere]', text === item.place ? 'bg-gray-800' : 'bg-blue-700')}><Mark text={text} small={small} /></span>)}
           </span>
           {choosing && <span className={cx('absolute top-1.5 right-1.5 w-7 h-7 rounded-full border-2 shadow flex items-center justify-center', picked ? 'bg-blue-700 border-white text-white' : 'bg-white/90 border-gray-500')}>{picked && <Check size={18} strokeWidth={3} aria-hidden="true" />}</span>}
         </span>
