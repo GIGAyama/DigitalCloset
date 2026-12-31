@@ -8,11 +8,12 @@ export const SHORTCUTS = [
   ['← →', '前の服・次の服（詳細）、前の月・次の月（カレンダー）'],
   ['Ctrl + Enter', '保存する・終わる（登録・確かめる・編集・コーデ・まとめて入れる）'],
   ['Ctrl + V', 'コピーした写真で登録する'],
+  ['Ctrl + Z', '知らせの「元に戻す」を押す'],
   ['Esc', '閉じる・1つ戻る'],
 ];
 
 /** 文字を打っているところか。打っている間は、文字のキーを近道に使わない。 */
-const typing = (el) => el instanceof HTMLElement && (el.isContentEditable || /^(textarea|select)$/i.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/.test(el.type)));
+export const typing = (el) => el instanceof HTMLElement && (el.isContentEditable || /^(textarea|select)$/i.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/.test(el.type)));
 
 /**
  * キーボードの近道。keys は { キー: すること }。

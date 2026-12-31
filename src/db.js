@@ -6,6 +6,10 @@
  *    前の版の画面が別のタブで開いたままだと、新しい画面のほうも開けない。
  *    あとから足した置き場所は、別のデータベース（GigaClosetMore）に入れる。
  */
+import { tidyNote } from './lib/days.js';
+import { tidyCoord, tidyItem } from './lib/items.js';
+import { tidyWish } from './lib/wishes.js';
+
 const MAIN = {
   name: 'GigaClosetDB', version: 2,
   stores: { items: ['id'], wear_logs: ['id', 'date', 'itemId'], coordinates: ['id'] },   // [鍵, 索引…]
@@ -21,6 +25,9 @@ export const PHOTOS = 'item_photos';     // 服の 2 枚目からの写真 { id,
 export const NOTES = 'day_notes';        // その日の行事とひとこと { date, events, feel, memo, updatedAt }
 export const WISHES = 'wishes';          // 買うかどうか考え中のもの
 export const GONE = 'deleted';           // 消したものの印 { id, at }。古い控えを読みこんでも、生き返らないように
+
+// 前の版が書いた値には、項目が足りないものや、価格が文字のものがある。形をそろえてから直す。
+const SHAPE = { [ITEMS]: tidyItem, [COORDS]: tidyCoord, [NOTES]: tidyNote, [WISHES]: tidyWish };
 
 let onBlocked = () => {};
 /** ほかのタブが古い版のまま開いていて、データベースを開けないときに呼ばれる。 */
@@ -91,6 +98,20 @@ export const readAll = async () => {
 export const readPhotos = (itemId) => run(MORE, [PHOTOS], 'readonly', (tx) => { const r = tx.objectStore(PHOTOS).index('itemId').getAll(itemId); return () => r.result.sort((a, b) => a.createdAt - b.createdAt); });
 export const readAllPhotos = async () => (await all(MORE, [PHOTOS]))[0];
 
+/**
+ * 直したところだけを、前の値に戻す関数を作る。old … 直す前 / next … 直したあと
+ * 前の値を丸ごと書きもどすと、そのあとに変えた別の項目（お気に入りなど）まで、だまって消える。
+ */
+export const backTo = (old, next) => {
+  const changed = [...new Set([...Object.keys(old), ...Object.keys(next)])]
+    .filter((k) => k !== 'updatedAt' && JSON.stringify(old[k]) !== JSON.stringify(next[k]));
+  return (now) => {
+    const back = { ...now };
+    for (const k of changed) if (k in old) back[k] = old[k]; else delete back[k];
+    return back;
+  };
+};
+
 /** 1 つのデータベースに書く。前の値も読んでおき、元に戻すための操作（undo）を作る。 */
 const put = (base, ops) => run(base, [...new Set(ops.map(([store]) => store))], 'readwrite', (tx) => {
   const undo = [];
@@ -100,11 +121,12 @@ const put = (base, ops) => run(base, [...new Set(ops.map(([store]) => store))], 
     const key = op === 'put' ? value[store.keyPath] : value;
     const before = store.get(key);
     before.onsuccess = () => {
-      const old = before.result;
+      const old = before.result && (SHAPE[name]?.(before.result) ?? before.result);
       const next = op === 'patch' ? old && change(old) : op === 'put' ? value : undefined;
       if (op === 'delete') store.delete(key); else if (next) store.put(next);
       saved[n] = next || null;
-      if (old) undo.unshift([name, 'put', old]); else if (next) undo.unshift([name, 'delete', key]);
+      if (!old && !next) return;
+      undo.unshift(!next ? [name, 'put', old] : old ? [name, 'patch', key, backTo(old, next)] : [name, 'delete', key]);
     };
   });
   return () => ({ undo, saved });
@@ -113,7 +135,7 @@ const put = (base, ops) => run(base, [...new Set(ops.map(([store]) => store))], 
 /**
  * まとめて書く。ops は、次のものの並び。
  *   [置き場所, 'put', 値] / [置き場所, 'delete', ID]
- *   [置き場所, 'patch', ID, (いまの値) => 新しい値]  … もう無ければ何もしない
+ *   [置き場所, 'patch', ID, (いまの値) => 新しい値]  … もう無ければ何もしない。いまの値は、形をそろえて渡す
  * ぜんぶ書けたときだけ残る。途中で失敗したら、1 つも書かれなかったことになる。
  *
  * ⚠️ 直すときは patch を使う。画面が持っている古い内容を丸ごと書くと、

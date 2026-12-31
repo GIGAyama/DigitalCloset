@@ -12,6 +12,7 @@ import { EMPTY_QUERY, NONE, autoName, costPerWear, countFilters, daysUnworn, fil
 import { eventChoices, isEmptyNote, lastTime, lastYear, tidyNote, wornByDay } from '../src/lib/days.js';
 import { isDue, saved, tidyWish } from '../src/lib/wishes.js';
 import { makeBackup, makeCsv, mergeBackup, readBackup } from '../src/lib/backup.js';
+import { backTo } from '../src/db.js';
 import { initialJs } from '../scripts/lib/local-checks.mjs';
 
 const DAY = 86400000;
@@ -307,4 +308,13 @@ test('品質ゲートは、はじめに読む JavaScript だけを数える', ()
     })) writeFileSync(join(dir, f), s);
     assert.deepEqual(initialJs(dir), ['assets/main.js', 'assets/pre.js', 'assets/shared.js', 'assets/side.js', 'hook.js']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('元に戻すと、直した項目だけが前の値に戻る（そのあとに変えた項目は残る）', () => {
+  const old = item('a', { price: 3990, seasons: ['冬'], memo: 'きつめ', updatedAt: 1 });
+  const edited = tidyItem({ ...old, price: 7777, seasons: ['春', '冬'], updatedAt: 5 });
+  const back = backTo(old, edited)({ ...edited, favorite: true, updatedAt: 9 });
+  assert.deepEqual(back, { ...old, favorite: true, updatedAt: 9 });
+  // 直したときに初めてできた項目は、項目ごと無くなる。
+  assert.deepEqual(backTo({ id: 'n' }, { id: 'n', memo: '運動会' })({ id: 'n', memo: '運動会', feel: 'hot' }), { id: 'n', feel: 'hot' });
 });

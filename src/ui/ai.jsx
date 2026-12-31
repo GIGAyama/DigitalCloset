@@ -105,8 +105,8 @@ export function AiStatus({ ai, label = '考えています…', className }) {
           <Loader2 size={20} className="animate-spin shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold" aria-hidden="true">{text}</p>
-            {/* 数が変わるたびに読み上げると鳴りやまないので、数をのぞいた文だけを伝える。 */}
-            <p role="status" className="sr-only">{text.replace(/\s*[\d.]+\/[\d.]+(MB)?/g, '')}</p>
+            {/* 文は写真 1 枚ごとに入れかわり、数も動く。そのまま読み上げると鳴りやまないので、読みこみか、考えているところかだけを伝える。 */}
+            <p role="status" className="sr-only">{/^AIを読みこんで/.test(text) ? 'AIを読みこんでいます（はじめの1回だけ）' : label}</p>
             {ai.slow && <p className="text-xs mt-0.5 leading-relaxed">時間がかかっています。通信が止まっているときは、いったんやめて、もう一度お試しください。</p>}
           </div>
           <Button size="sm" kind="line" onClick={ai.stop}>やめる</Button>

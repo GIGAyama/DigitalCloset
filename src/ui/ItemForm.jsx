@@ -122,13 +122,24 @@ function Hint({ form, name }) {
  */
 function Choice({ label, value, options, onChange, placeholder }) {
   const [free, setFree] = useState(false);
+  const before = useRef('');         // 「自分で入れる」を選ぶ前の値
+  const byKey = useRef(false);       // キーで選ぶ欄に帰るときは、フォーカスもいっしょに帰す
   const list = value && !options.includes(value) ? [value, ...options] : options;
+  const open = () => { before.current = value; byKey.current = false; setFree(true); onChange(''); };
+  // 何も書かずに出たら、前の値に戻す。矢印のキーで選んでいて、終わりの「自分で入れる」まで来ただけで消えないように。
+  const close = () => { if (!value.trim()) onChange(before.current); setFree(false); };
+  const onKeyDown = (e) => {
+    if (e.nativeEvent.isComposing || !(e.key === 'Escape' || (!value.trim() && (e.key === 'ArrowUp' || e.key === 'Enter')))) return;
+    if (e.key !== 'Enter') e.preventDefault();   // Ctrl+Enter（保存）は、このあとで受けとる所がある
+    byKey.current = true;
+    close();
+  };
   return (
     <Field label={label}>
       {free
-        ? <input autoFocus value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => setFree(false)} className={inputClass} placeholder={placeholder} />
+        ? <input autoFocus value={value} onChange={(e) => onChange(e.target.value)} onBlur={close} onKeyDown={onKeyDown} className={inputClass} placeholder={placeholder} />
         : (
-          <Select value={value} onChange={(e) => { if (e.target.value === '\n') { setFree(true); onChange(''); } else onChange(e.target.value); }}>
+          <Select autoFocus={byKey.current} value={value} onChange={(e) => { if (e.target.value === '\n') open(); else onChange(e.target.value); }}>
             <option value="">選ぶ</option>
             {list.map((o) => <option key={o} value={o}>{o}</option>)}
             <option value={'\n'}>自分で入れる…</option>

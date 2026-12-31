@@ -18,6 +18,8 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 
 const KEY = 'closet';
 export const HOME = { tab: 'closet', view: 'main' };
+// 触らないうちに足した履歴を、「戻る」で飛ばすブラウザ（Safari と、iPhone・iPad の中のブラウザすべて）。
+const SKIPS = /^Apple/.test(navigator.vendor);
 const isHome = (r) => r.tab === HOME.tab && r.view === 'main';
 
 const Nav = createContext(null);
@@ -107,11 +109,18 @@ export function NavProvider({ first, children }) {
       });
     };
 
+    /**
+     * 開いている重なりの数まで、履歴を足す。
+     * ⚠️ 人が触った直後に足すこと。Safari の「戻る」は、触らないうちに足された履歴を、その前の画面ごと飛ばす。
+     *    写真を選んでいる間に 10 秒たつと、届いたときに足した見はりが飛ばされ、書きかけのまま画面が閉じていた。
+     */
+    const deepen = () => {
+      while (at.current.layer < layers.current.length) { const now = at.current; put({ ...now, i: now.i + 1, layer: now.layer + 1 }, false); }
+    };
     /** 重なりを 1 つ足す。返り値は、閉じたときに呼ぶ関数。 */
     const addLayer = (layer) => {
       layers.current = [...layers.current, layer];
-      const now = at.current;
-      if (now.layer < layers.current.length) put({ ...now, i: now.i + 1, layer: now.layer + 1 }, false);
+      if (!SKIPS || navigator.userActivation?.isActive !== false) deepen();   // のこりは、次に触ったときに足す（下の onTouch）
       return () => { layers.current = layers.current.filter((l) => l !== layer); };
     };
 
@@ -142,7 +151,7 @@ export function NavProvider({ first, children }) {
         history.go(open.length - next.layer);
       }
     };
-    return { go, back, setTab, addLayer, onPop, here };
+    return { go, back, setTab, addLayer, deepen, onPop, here };
   }, []);
 
   useEffect(() => {
@@ -164,10 +173,15 @@ export function NavProvider({ first, children }) {
     target?.focus({ preventScroll: true });
   }, [route, nav]);
   useEffect(() => {
-    const note = (e) => { tapped.current = e.target.closest?.('[data-nav]')?.dataset.nav || ''; };
-    window.addEventListener('click', note, true);
-    return () => window.removeEventListener('click', note, true);
-  }, []);
+    // 画面のボタンが動くより先に、足りない履歴を足しておく。
+    const onTouch = (e) => {
+      nav.deepen();
+      if (e.type === 'click') tapped.current = e.target.closest?.('[data-nav]')?.dataset.nav || '';
+    };
+    window.addEventListener('click', onTouch, true);
+    window.addEventListener('keydown', onTouch, true);
+    return () => { window.removeEventListener('click', onTouch, true); window.removeEventListener('keydown', onTouch, true); };
+  }, [nav]);
   // はじめて開いたときも、中身から始める。Tab を 5 回押さなくても、一覧へ行ける。
   useEffect(() => { if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true }); }, []);
 

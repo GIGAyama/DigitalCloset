@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { typing } from './shortcuts.js';
 
 const Toast = createContext(() => {});
 /** showToast(文, 'success' | 'error' | 'info', { action: { label, run } })。返り値は、その知らせを消す関数。 */
@@ -14,15 +15,28 @@ const LOOK = {
   success: ['bg-emerald-700', CheckCircle2],
   info: ['bg-gray-800', Info],
 };
+const UNDO = '元に戻す';
+const PRESS_MS = 8000;   // 押すものがある知らせを、出しておく長さ
 
 function Band({ toast, onClose, onHold, onRelease }) {
   const [color, Icon] = LOOK[toast.type] || LOOK.info;
   const box = useRef(null);
-  // キーボードで押すと、フォーカスが知らせごと消える。行き先を失わないように、中身（main）へ移す。
-  const leave = () => { if (box.current?.contains(document.activeElement)) document.querySelector('main')?.focus({ preventScroll: true }); onClose(); };
+  const from = useRef(null);
+  // 押すと、フォーカスが知らせごと消える。行き先を失わないように、窓が開いていれば窓へ、キーボードなら来た所へ、ほかは中身（main）へ移す。
+  // 指で押したときに来た所へ返すと、それが入力欄だったとき、キーボードが開いてしまう。
+  const leave = () => {
+    const at = document.activeElement;
+    if (box.current?.contains(at)) {
+      const top = [...document.querySelectorAll('[aria-modal="true"]')].pop()?.querySelector('button');
+      const back = at.matches(':focus-visible') && from.current?.isConnected && from.current;
+      (top || back || document.querySelector('main'))?.focus({ preventScroll: true });
+    }
+    onClose();
+  };
   return (
     <div ref={box}
-      onPointerEnter={onHold} onPointerLeave={onRelease} onFocus={onHold} onBlur={onRelease}
+      onPointerEnter={onHold} onPointerLeave={onRelease} onBlur={onRelease}
+      onFocus={(e) => { if (!box.current.contains(e.relatedTarget)) from.current = e.relatedTarget; onHold(); }}
       className={`pointer-events-auto w-full max-w-sm mx-auto flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-2xl shadow-xl text-sm font-medium text-white fc-outline animate-in slide-in-from-bottom-4 ${color}`}
     >
       <Icon size={20} className="shrink-0 max-[279px]:hidden" aria-hidden="true" />
@@ -30,7 +44,7 @@ function Band({ toast, onClose, onHold, onRelease }) {
       <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2.5">
         <p className="flex-[1_1_7rem] min-w-0 break-words leading-relaxed py-2">{toast.message}</p>
         {toast.action && (
-          <button type="button" onClick={() => { leave(); toast.action.run(); }} className="ml-auto shrink-0 min-h-[44px] px-3 rounded-xl bg-black/20 hover:bg-black/30 font-bold">
+          <button type="button" onClick={() => { leave(); toast.action.run(); }} {...(toast.action.label === UNDO && { title: 'Ctrl+Z', 'aria-keyshortcuts': 'Control+Z Meta+Z' })} className="ml-auto shrink-0 min-h-[44px] px-3 rounded-xl bg-black/20 hover:bg-black/30 font-bold">
             {toast.action.label}
           </button>
         )}
@@ -62,10 +76,27 @@ export function ToastProvider({ children }) {
     setToast({ key, message, type, action });
     // 長い文と、押すものがある知らせは、読んで押せるだけ長く出す。
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), Math.max(action ? 8000 : 4000, 2000 + message.length * 110));
+    timer.current = setTimeout(() => setToast(null), Math.max(action ? PRESS_MS : 4000, 2000 + message.length * 110));
     return () => setToast((t) => (t?.key === key ? null : t));
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // 知らせは画面の並びの終わりにあるので、キーボードでは、消えるまでに着けない。Ctrl+Z でも戻せるようにして、Tab で探している間は消さない。
+  const now = useRef(null);
+  now.current = toast?.action;
+  useEffect(() => {
+    const onKey = (e) => {
+      const action = now.current;
+      if (!action || !e.key) return;
+      if (e.key === 'Tab') release(PRESS_MS);
+      if (action.label !== UNDO || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || typing(e.target)) return;
+      e.preventDefault();
+      close();
+      action.run();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [close]);
 
   const band = toast && <Band key={toast.key} toast={toast} onClose={close} onHold={hold} onRelease={() => release()} />;
   return (

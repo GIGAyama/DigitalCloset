@@ -176,7 +176,7 @@ export function ClosetProvider({ children }) {
     );
     /** patch には、変える項目か、いまの服を受けとって変える項目を返す関数を渡す。 */
     const patchItem = (id, patch) => (typeof patch === 'function'
-      ? commit([[ITEMS, 'patch', id, (old) => { const item = tidyItem(old); return tidyItem(touch({ ...item, ...patch(item) })); }]], (d, saved) => ({ ...d, items: swap(d.items, saved) }))
+      ? commit([[ITEMS, 'patch', id, (old) => tidyItem(touch({ ...old, ...patch(old) }))]], (d, saved) => ({ ...d, items: swap(d.items, saved) }))
       : patchItems([{ id, ...patch }]));
 
     /** 2 枚目からの写真を入れかえる。list は [{ id?, imageUrl }]。id のあるものは、そのまま残す。 */

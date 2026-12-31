@@ -222,12 +222,16 @@ export function Dialog({ open, onClose, title, children, wide = false, sheet = f
       if (all[all.length - 1] !== panel.current || e.isComposing) return;
       if (e.key === 'Escape') { e.preventDefault(); close.current?.(); return; }
       if (e.key !== 'Tab') return;
-      const list = panel.current?.querySelectorAll(FOCUSABLE);
-      if (!list?.length) return;
-      const [head, tail] = [list[0], list[list.length - 1]];
-      if (!panel.current.contains(document.activeElement)) { e.preventDefault(); head.focus(); }
-      else if (e.shiftKey && document.activeElement === head) { e.preventDefault(); tail.focus(); }
-      else if (!e.shiftKey && document.activeElement === tail) { e.preventDefault(); head.focus(); }
+      const inside = [...panel.current.querySelectorAll(FOCUSABLE)];
+      if (!inside.length) return;
+      // 窓の中でしたことの「元に戻す」は、窓の外（知らせの帯）に出る。窓の終わりの次に、そこへも行けるようにする。
+      const list = [...inside, ...document.querySelectorAll('.toast-area button')];
+      const at = list.indexOf(document.activeElement);
+      const to = at < 0 ? 0 : at + (e.shiftKey ? -1 : 1);
+      // 窓の中どうしの行き来は、ブラウザにまかせる。日付の欄のように、1 つの中で何度も止まるものがある。
+      if (at >= 0 && at < inside.length && to >= 0 && to < inside.length) return;
+      e.preventDefault();
+      list[(to + list.length) % list.length].focus();
     };
     document.addEventListener('keydown', onKey);
     return () => {
