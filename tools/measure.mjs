@@ -5,12 +5,14 @@
  * 「読むだけでは分からない」ものを実ブラウザで測る。
  *   - コントラスト比（§2-8）            ┐
  *   - タップ領域 44px（§2-9）            ├ 艦隊共通の scanPage（.claude/skills/giga-measure）
- *   - 320px 幅での横スクロール（§2-1）  ┘
+ *   - 横へのはみ出し（§2-1）            ┘
  *   - 位置指定が奪われていないか（このアプリ固有）
  *   - JS エラー / CSP 違反 / 読み込み失敗（§2-13）
  *   - Service Worker の登録・初回リロード（§3-6, §7-5）
  *
- * 使い方: node tools/measure.mjs [--url http://localhost:4173/DigitalCloset/]
+ * すべての画面を、3 つの大きさで開いて測る。1 件でも見つかれば、終わりの番号は 1 になる。
+ *
+ * 使い方: node tools/measure.mjs [--url http://localhost:4173/]
  * （先に npm run build と npx vite preview で dist/ を 4173 番に出しておく）
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -72,6 +74,8 @@ function scanPositions() {
     for (const want of ['absolute', 'fixed', 'sticky']) {
       if (!new RegExp('(^|\\s)' + want + '(\\s|$)').test(cls)) continue;
       if (cs.position === want) continue;
+      // 「広い画面では貼りつけない」（xl:static）のように、幅ごとにわざと変えているものは、奪われたのではない
+      if (new RegExp('(^|\\s)[^\\s]+:!?' + cs.position + '(\\s|$)').test(cls)) continue;
       const key = cls.slice(0, 60);
       if (seen.has(key)) break;
       seen.add(key);
@@ -97,63 +101,110 @@ async function measureScreen(page) {
       fontSize: c.fontSizePx, selector: c.selector,
     })),
     tap: r.taps.map((t) => ({ label: t.label, w: t.width, h: t.height, selector: t.selector })),
+    // 原因の候補は「いちばん外側」だけが返る（横に送る箱の中や、画面に固定したものは数えない）
+    wide: r.overflow.scrollWidth > r.overflow.clientWidth + 1 ? [r.overflow] : [],
     position,
     checked: { ...r.checked, imageBackgrounds: r.skipped.imageBackgrounds, textChars: r.textChars },
   };
 }
 
 // ---------------------------------------------------------------------------
-// 種データ。IndexedDB が空だと一覧・詳細・統計が「空状態」しか出ず、
-// いちばん面積の広い画面を測れない。
+// 見本データ。何も入っていないと、一覧・詳細・集計が「まだありません」しか出ず、
+// いちばん面積の広い画面を測れない。画面ごとの分かれ道（読みとり待ち・着る予定・
+// 考え中のもの・値段の無い服）も、ここに 1 つずつ入れておく。
+// ⚠️ ページの中で走るので、この関数の外にあるものを参照しないこと。
 // ---------------------------------------------------------------------------
-const SEED = /* js */ `(async () => {
-  // 1x1 の JPEG（data URL）。写真そのものは測定対象ではないので最小で足りる。
-  const PIX = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
-  const db = await new Promise((res, rej) => {
-    const r = indexedDB.open('GigaClosetDB', 2);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  const names = ['白シャツ', '黒デニム', 'ネイビージャケット', 'グレーニット', '茶ブーツ'];
-  const cats  = ['トップス', 'ボトムス', 'アウター', 'トップス', '靴'];
-  const cols  = ['ホワイト', 'ブラック', 'ネイビー', 'グレー', 'ブラウン'];
+async function seed() {
+  const DAY = 86400000;
   const now = Date.now();
-  const put = (store, v) => new Promise((res) => {
-    const tx = db.transaction(store, 'readwrite');
-    tx.objectStore(store).put(v);
-    tx.oncomplete = res; tx.onerror = res;
-  });
-  for (let i = 0; i < names.length; i++) {
-    await put('items', {
-      id: 'seed-' + i, name: names[i], category: cats[i], color: cols[i],
-      brand: 'テストブランド', memo: '実測用の見本データ',
-      seasons: ['春', '秋'], imageUrl: PIX, images: [PIX],
-      createdAt: now - i * 86400000, disposedAt: i === 4 ? now : null,
-    });
-  }
-  for (let i = 0; i < 6; i++) {
-    const d = new Date(now - i * 86400000);
-    await put('wear_logs', { id: 'seedlog-' + i, itemId: 'seed-' + (i % 3),
-      date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
-      createdAt: now - i * 86400000 });
-  }
-  await put('coordinates', { id: 'seedcoord-0', itemIds: ['seed-0', 'seed-1'],
-    rating: 4, reason: '見本', createdAt: now });
-  db.close();
-  return true;
-})()`;
+  const day = (n) => { const d = new Date(now + n * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  // 写真の代わりの、色を塗っただけの四角。写真の上に重ねた文字やボタンを、明るい写真でも暗い写真でも測る。
+  const photo = (color) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 80;
+    const g = c.getContext('2d');
+    g.fillStyle = color; g.fillRect(0, 0, 80, 80);
+    return c.toDataURL('image/jpeg', 0.7);
+  };
+  const rows = [
+    ['白いオックスフォードシャツ', 'トップス', 'ホワイト', '#f5f5f5', 5990], ['黒いデニムパンツ', 'ボトムス', 'ブラック', '#1b1b1d', 7990],
+    ['ネイビーのテーラードジャケット', 'アウター', 'ネイビー', '#1f2a44', 19800], ['グレーのニット', 'トップス', 'グレー', '#8f949b', null],
+    ['ブラウンのブーツ', '靴', 'ブラウン', '#6b4a2f', 12800], ['ベージュのスラックス', 'ボトムス', 'ベージュ', '#d8c7a6', 6990],
+    ['赤いカーディガン', 'トップス', 'レッド', '#b3202c', 4990], ['読みとり待ちの服', '', '', '#7aa35a', null], ['確かめ待ちの服', 'トップス', 'グリーン', '#2f6b46', null],
+  ];
+  const items = rows.map(([name, category, color, paint, price], i) => ({
+    id: `seed-${i}`, name, category, color, price, imageUrl: photo(paint), brand: i % 2 ? '' : 'テストブランド', size: i % 3 ? '' : 'M', material: i ? '' : '綿100%',
+    memo: i ? '' : '実測用の見本データ', coordinate: i ? '' : 'グレーやネイビーと合わせやすい色です。', advice: i ? '' : 'ネットに入れて洗います。', seasons: ['春', '夏', '秋', '冬'].slice(i % 2), purchaseYear: i === 3 ? '' : '2024',
+    favorite: i === 0, place: i === 5 ? '洗濯中' : '', wornBefore: i === 0 ? 20 : 0, createdAt: now - (200 + i) * DAY, updatedAt: now - i * DAY,
+    disposedAt: i === 4 ? now - 20 * DAY : null, disposedHow: i === 4 ? '譲った' : '', todo: i === 7 ? 'read' : i === 8 ? 'check' : '',
+  }));
+  const wearLogs = [0, -1, -2, -9, -40, -70, 1].map((n, i) => ({ id: `seedlog-${i}`, itemId: `seed-${i % 3}`, date: day(n), createdAt: now }));
+  const coords = [{ id: 'seedcoord-0', itemIds: ['seed-0', 'seed-1', 'seed-2'], rating: 4, name: '仕事の日', reason: '見本', memo: '', createdAt: now - 3 * DAY }];
+  const notes = [{ date: day(0), events: ['懇談会'], feel: 'ok', memo: '見本のひとこと', updatedAt: now }];
+  const wishes = [
+    { id: 'seedwish-0', imageUrl: photo('#30405c'), name: 'ウールのコート', price: 24800, note: '', answer: '', state: 'thinking', createdAt: now - 9 * DAY, askAt: now - DAY, closedAt: 0, updatedAt: now },
+    { id: 'seedwish-1', imageUrl: photo('#e9e3d8'), name: 'トートバッグ', price: 9900, note: '', answer: '', state: 'skipped', createdAt: now - 30 * DAY, askAt: 0, closedAt: now - 20 * DAY, updatedAt: now },
+  ];
+  const photos = [{ id: 'seedphoto-0', itemId: 'seed-0', imageUrl: photo('#dddddd'), createdAt: now }];
+  const put = async (name, stores) => {
+    const db = await new Promise((ok, ng) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+    const tx = db.transaction(Object.keys(stores), 'readwrite');
+    for (const [store, list] of Object.entries(stores)) list.forEach((v) => tx.objectStore(store).put(v));
+    await new Promise((ok, ng) => { tx.oncomplete = ok; tx.onerror = () => ng(tx.error); });
+    db.close();
+  };
+  await put('GigaClosetDB', { items, wear_logs: wearLogs, coordinates: coords });
+  await put('GigaClosetMore', { item_photos: photos, day_notes: notes, wishes });
+}
 
-async function main() {
-  const browser = await chromium.launch();
-  const report = { url: URL_ARG, screens: [], errors: [], csp: [], failed: [], pwa: {}, overflow: {} };
+// ---------------------------------------------------------------------------
+// 測る画面。[画面の題, 行き先]。行き先は、履歴に入れる形（src/nav.jsx の route）で書く。
+//
+// ⚠️ ボタンの文字をたどって開かないこと。文字を直しただけで開けなくなり、
+//    「測っていない画面」が、報告の上では「0 件」と同じ顔をして並ぶ。
+//    ここでは、開いたあとに画面の題（main の aria-label）も見て、ちがえば「測れなかった」とする。
+// ---------------------------------------------------------------------------
+const SCREENS = [
+  ['デジタルワードローブ', { tab: 'closet' }],
+  ['コーデ', { tab: 'coord' }],
+  ['カレンダー', { tab: 'calendar' }],
+  ['ダッシュボード', { tab: 'stats' }],
+  ['設定', { tab: 'settings' }],
+  ['アイテムの詳細', { view: 'detail', id: 'seed-0' }],
+  ['アイテムの詳細', { view: 'detail', id: 'seed-4' }, '手放した服'],
+  ['アイテムの編集', { view: 'edit', id: 'seed-0' }],
+  ['アイテムを追加', { view: 'add' }],
+  ['コーデを作る', { tab: 'coord', view: 'coordEdit' }],
+  ['コーデを直す', { tab: 'coord', view: 'coordEdit', id: 'seedcoord-0' }],
+  ['AIスタイリスト', { tab: 'coord', view: 'stylist', base: 'seed-0' }],
+  ['AI相談室', { view: 'chat' }],
+  ['手放した服', { tab: 'settings', view: 'disposed' }],
+  ['考え中の服', { tab: 'settings', view: 'wishes' }],
+  ['登録した服を確かめる', { view: 'check' }],
+  ['まとめて入れる', { tab: 'stats', view: 'fill' }],
+];
+// 320×568 は設計の下限、375×667 はいちばん多い形、1366×768 は学校の Chromebook。
+const SIZES = [[1366, 768], [375, 667], [320, 568]];
 
-  const ctx = await browser.newContext({
-    viewport: { width: 1366, height: 768 },        // Chromebook（GIGA標準機）
-    deviceScaleFactor: 1,
-  });
+/** 画面へ直接行く。いまの履歴に行き先を書いて、読みこみ直す。 */
+async function openScreen(page, title, route) {
+  await page.evaluate((r) => history.replaceState({ closet: { i: 1, layer: 0, home: 0, route: { tab: 'closet', view: 'main', ...r } } }, ''), route);
+  await page.reload();
+  await page.waitForFunction((t) => { const m = document.querySelector('main'); return m?.getAttribute('aria-label') === t && !m.querySelector('.animate-spin'); }, title, { timeout: 8000 });
+  // 出てくる動きが終わるのを待つ。途中だと、うすい色で測ってしまう。
+  // 決まった時間だけ待つと、端末がいそがしいときに足りない。回り続けるもの（読みこみ中の輪）は待たない。
+  await page.waitForTimeout(200);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+  await page.waitForTimeout(100);
+}
+
+/** ある 1 つの大きさで、ぜんぶの画面を測る。入れ物（保存場所）も分けるので、同時に走らせてよい。 */
+async function walk(browser, [width, height], report) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
-
-  let navigations = 0;
-  page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations++; });
+  let loads = 0;
+  // framenavigated は数えない。履歴の書きかえ（画面の行き来）でも起きるので、読みこみ直しと見分けられない。
+  page.on('load', () => { loads++; });
   page.on('pageerror', (e) => report.errors.push(String(e).slice(0, 300)));
   page.on('console', (m) => {
     const t = m.text();
@@ -164,106 +215,41 @@ async function main() {
 
   await page.goto(URL_ARG, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
-
-  // §7-5：まっさらな状態で1回開き、画面遷移を数える。1回なら正常。
-  report.pwa.firstVisitNavigations = navigations;
-  report.pwa.swRegistered = await page.evaluate(async () => {
+  // §7-5：まっさらな状態で1回開き、読みこみの回数を数える。1回なら正常。
+  const pwa = { firstVisitLoads: loads, swRegistered: await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return 'no-api';
     const r = await navigator.serviceWorker.getRegistration();
     return r ? (r.active ? 'active' : r.installing ? 'installing' : 'waiting') : false;
-  });
+  }) };
 
-  // 空の状態のままでは「一覧・詳細・統計」が測れない。
-  // §2-8 の通り案内・空状態も測りたいので、空で1周してから種を入れてもう1周する。
-  await page.evaluate(SEED);
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(1200);
-
-  // 主要画面を歩く（§7-1 手順3「操作して測る」）
-  const TABS = [
-    ['クローゼット', null],
-    ['コーデ', '[aria-label="コーデタブ"]'],
-    ['カレンダー', '[aria-label="カレンダータブ"]'],
-    ['ダッシュボード', '[aria-label="ダッシュボードタブ"]'],
-    ['設定', '[aria-label="設定タブ"]'],
-  ];
-
-  for (const [name, sel] of TABS) {
+  const screens = [];
+  const measure = async (title, route, note) => {
+    const name = `${title}${note ? `（${note}）` : ''} ${width}×${height}`;
     try {
-      if (sel) {
-        await page.locator(sel).first().click({ timeout: 5000 });
-        await page.waitForTimeout(700);
-      }
-      report.screens.push({ name, ...await measureScreen(page) });
+      await openScreen(page, title, route);
+      screens.push({ name, ...await measureScreen(page) });
     } catch (e) {
-      report.screens.push({ name, skipped: String(e).slice(0, 120) });
+      screens.push({ name, skipped: String(e).slice(0, 160) });
     }
-  }
+  };
+  // はじめて開いたとき（何も入っていない）の一覧も測ってから、見本を入れる。
+  await measure('デジタルワードローブ', { tab: 'closet' }, 'まだ何も無いとき');
+  await page.evaluate(seed);
+  for (const [title, route, note] of SCREENS) await measure(title, route, note);
+  await ctx.close();
+  return { pwa, screens };
+}
 
-  // サブ画面（ヘッダーのボタン・設定からの遷移）。ここが漏れやすい。
-  const SUBS = [
-    ['アイテム追加', async () => {
-      await page.locator('[aria-label="クローゼットタブ"]').click();
-      await page.locator('[aria-label="アイテムを追加する"]').click();
-    }],
-    ['アイテム詳細', async () => {
-      await page.locator('[aria-label="クローゼットタブ"]').click();
-      await page.waitForTimeout(400);
-      await page.locator('main .grid > *').first().click();
-    }],
-    ['廃棄済み', async () => {
-      await page.locator('[aria-label="設定タブ"]').click();
-      await page.waitForTimeout(400);
-      await page.getByText('廃棄済みアイテム', { exact: false }).first().click();
-    }],
-    ['AI相談室', async () => {
-      await page.locator('[aria-label="クローゼットタブ"]').click();
-      await page.waitForTimeout(300);
-      await page.locator('[aria-label="AI相談室を開く"]').click();
-    }],
-  ];
-
-  for (const [name, go] of SUBS) {
-    try {
-      // 戻れるときは戻ってからにする（サブ画面の入れ子で迷子にならないように）
-      const back = page.locator('[aria-label="戻る"]');
-      if (await back.count()) { await back.first().click(); await page.waitForTimeout(400); }
-      await go();
-      await page.waitForTimeout(900);
-      report.screens.push({ name, ...await measureScreen(page) });
-    } catch (e) {
-      report.screens.push({ name, skipped: String(e).slice(0, 160) });
-    }
-  }
-
-  // 元の画面に戻してから幅の確認へ
-  try {
-    const back = page.locator('[aria-label="戻る"]');
-    if (await back.count()) await back.first().click();
-    await page.locator('[aria-label="クローゼットタブ"]').click();
-    await page.waitForTimeout(400);
-  } catch { /* 戻れなくても幅の測定はできる */ }
-
-  // §2-1 設計の下限：320×568 で横スクロールが出ないこと
-  for (const [w, h] of [[320, 568], [375, 667]]) {
-    await page.setViewportSize({ width: w, height: h });
-    await page.waitForTimeout(500);
-    // 原因の候補は「いちばん外側」だけが返る（横スクロールの箱の中や fixed は数えない）
-    const { overflow: o } = await page.evaluate(scanPage, { tapMinPx: TAP_MIN_PX });
-    report.overflow[`${w}x${h}`] = {
-      scrollWidth: o.scrollWidth, clientWidth: o.clientWidth,
-      overflow: o.scrollWidth > o.clientWidth + 1, offenders: o.offenders,
-    };
-  }
-
+async function main() {
+  const browser = await chromium.launch();
+  const report = { url: URL_ARG, screens: [], errors: [], csp: [], failed: [], pwa: {} };
+  const walked = await Promise.all(SIZES.map((size) => walk(browser, size, report)));
+  report.pwa = walked[0].pwa;
+  report.screens = walked.flatMap((w) => w.screens);
   await browser.close();
 
-  const totals = report.screens.reduce((a, s) => {
-    a.contrast += s.contrast?.length || 0;
-    a.tap += s.tap?.length || 0;
-    a.position += s.position?.length || 0;
-    return a;
-  }, { contrast: 0, tap: 0, position: 0 });
+  const sum = (k) => report.screens.reduce((n, x) => n + (x[k]?.length || 0), 0);
+  const totals = { contrast: sum('contrast'), tap: sum('tap'), wide: sum('wide'), position: sum('position'), skipped: report.screens.filter((x) => x.skipped).length };
   report.totals = totals;
 
   mkdirSync('tools/out', { recursive: true });
@@ -273,26 +259,28 @@ async function main() {
   console.log('URL:', URL_ARG);
   console.log('コントラスト基準未満:', totals.contrast, '件');
   console.log('タップ44px未満     :', totals.tap, '件');
+  console.log('横へのはみ出し     :', totals.wide, '件');
   console.log('位置指定が奪われた :', totals.position, '件');
   console.log('JS エラー          :', report.errors.length, '件');
   console.log('CSP 違反           :', report.csp.length, '件');
   console.log('読み込み失敗       :', report.failed.length, '件');
   console.log('SW 登録            :', report.pwa.swRegistered);
-  console.log('初回の画面遷移     :', report.pwa.firstVisitNavigations, '回（1回なら正常）');
-  for (const [k, v] of Object.entries(report.overflow)) {
-    console.log(`横スクロール ${k}   :`, v.overflow ? `あり (${v.scrollWidth}px)` : 'なし');
-  }
+  console.log('初回の読みこみ     :', report.pwa.firstVisitLoads, '回（1回なら正常）');
+  console.log('測れなかった画面   :', totals.skipped, '件（1 件でもあれば、合格ではない）');
   for (const s of report.screens) {
-    if (s.skipped) { console.log(`\n[${s.name}] スキップ: ${s.skipped}`); continue; }
+    if (s.skipped) { console.log(`\n[${s.name}] 測れなかった: ${s.skipped}`); continue; }
     // 何も見ていないのに 0 件、を見分けるため、確かめた数も出す
     const basis = `（文字 ${s.checked.texts}・押せるもの ${s.checked.taps} を確認）`;
-    if (!s.contrast.length && !s.tap.length && !s.position.length) { console.log(`\n[${s.name}] 0件${basis}`); continue; }
+    if (!s.contrast.length && !s.tap.length && !s.position.length && !s.wide.length) { console.log(`[${s.name}] 0件${basis}`); continue; }
     console.log(`\n[${s.name}] contrast ${s.contrast.length} / tap ${s.tap.length} / position ${s.position.length}${basis}`);
+    for (const o of s.wide) console.log(`   横へのはみ出し ${o.scrollWidth} > ${o.clientWidth} ${JSON.stringify(o.offenders).slice(0, 200)}`);
     for (const p of s.position.slice(0, 8)) console.log(`   position: ${p.expected} のはずが ${p.actual} "${p.text}" ${p.cls}`);
     for (const c of s.contrast.slice(0, 12)) console.log(`   比 ${c.ratio} (要 ${c.need}) ${c.color} on ${c.bg} "${c.text}" ${c.selector}`);
     for (const t of s.tap.slice(0, 12)) console.log(`   ${t.w}x${t.h} "${t.label}" ${t.selector}`);
   }
+  for (const e of [...report.errors, ...report.csp, ...report.failed].slice(0, 20)) console.log('   ', e);
   console.log('\n→ tools/out/measure.json');
+  if (Object.values(totals).some(Boolean) || report.errors.length || report.csp.length || report.failed.length) process.exitCode = 1;
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

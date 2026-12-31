@@ -8,7 +8,7 @@
  * 必ず readyState の分岐を残すこと。
  */
 
-// 「さいしんにする」を押したかどうか。これだけが切り替えの合図になる。
+// 「更新する」を押したかどうか。これだけが切り替えの合図になる。
 let userAskedUpdate = false;
 let reloading = false;
 
@@ -27,6 +27,12 @@ export function onUpdateAvailable(handler) {
 
 function applyUpdate(worker) {
   userAskedUpdate = true;
+  // ほかの窓で先に更新していると、切りかえはもう済んでいる。合図（controllerchange）は来ないので、ここで読みこみ直す。
+  if (worker.state !== 'installed') {
+    reloading = true;
+    location.reload();
+    return;
+  }
   worker.postMessage({ type: 'SKIP_WAITING' });
 }
 
@@ -94,4 +100,13 @@ export function isStandalone() {
 export function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * LINE や Instagram の中で開いているか（そのアプリの名前。ちがえば空文字）。
+ * 中のブラウザは、ホーム画面に追加できず、登録した内容もそのアプリの中にしか残らない。
+ */
+export function inAppBrowser() {
+  const hit = [['LINE', /\bLine\//i], ['Instagram', /Instagram/i], ['Facebook', /FBAN|FBAV/i], ['X', /Twitter/i]].find(([, re]) => re.test(navigator.userAgent));
+  return hit ? hit[0] : '';
 }

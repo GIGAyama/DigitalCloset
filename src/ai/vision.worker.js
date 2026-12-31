@@ -36,19 +36,27 @@ const score = (vec, matrix, names, bias) => {
   return Object.fromEntries(names.map((n, i) => [n, e[i] / sum]));
 };
 
+// 電波が切れても、読みこみは失敗せずに待ち続ける。これだけの間 1 バイトも届かなければ、あきらめる。
+const STALL_MS = 30_000;
 const load = async (url, onBytes) => {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('offline');
-  const reader = res.body.getReader();
+  const stop = new AbortController();
+  let timer = setTimeout(() => stop.abort(), STALL_MS);
   const chunks = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    size += value.length;
-    onBytes(value.length);
-  }
+  try {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error('offline');
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), STALL_MS);
+      chunks.push(value);
+      size += value.length;
+      onBytes(value.length);
+    }
+  } finally { clearTimeout(timer); }
   const out = new Uint8Array(size);
   let at = 0;
   for (const c of chunks) { out.set(c, at); at += c.length; }
@@ -59,16 +67,16 @@ const load = async (url, onBytes) => {
 let got = 0;
 let total = 0;
 let shown = 0;
+const STEP = 1024 * 1024;
 const fetchPart = async (url, bytes) => {
   total += bytes;
-  const data = await load(url, (n) => {
+  return load(url, (n) => {
     got += n;
-    const percent = Math.min(99, Math.floor((got / total) * 100));
-    if (percent > shown) { shown = percent; postMessage({ progress: percent }); }
+    if (got - shown >= STEP) { shown = got; postMessage({ got: Math.min(got, total - 1), total }); }
   });
-  return data;
 };
-const settle = () => { got = 0; total = 0; shown = 0; postMessage({ progress: 100 }); };
+/** 読みこみが済んだことを 1 度だけ伝える。画面は、いましている仕事の文に戻る。 */
+const settle = () => { if (!total) return; got = 0; total = 0; shown = 0; postMessage({ got: 1, total: 1 }); };
 
 let runtime = null;
 const sessions = {};

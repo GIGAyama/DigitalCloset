@@ -14,10 +14,9 @@
   --safe-r: env(safe-area-inset-right, 0px);
 
   /* 文字サイズ。メディアクエリを何段も書かず clamp() で繋ぐ。
-     text-5xl のような固定サイズは 320px の端末ではみ出す。 */
-  --fs-body:  clamp(15px, 1.6vw + 10px, 17px);
-  --fs-lead:  clamp(17px, 2.2vw + 11px, 22px);
-  --fs-title: clamp(20px, 3.2vw + 12px, 30px);
+     text-5xl のような固定サイズは 320px の端末ではみ出す。
+     px にすると、ブラウザの「文字の大きさ」を変えても大きくならないので、rem で書く。 */
+  --fs-body:  clamp(.9375rem, 1.6vw + .625rem, 1.0625rem);
 
   /* 配色は固定する。個人の持ち物の写真を見るアプリなので、
      端末側のダークモードで色が反転すると服の色が正しく見えない。 */
@@ -30,13 +29,25 @@ html {
   text-size-adjust: 100%;
 }
 
+/* スクロールするのは中身（main）だけ。画面ごと動くと、下のタブがずれて押しまちがえる。 */
+html, body { height: 100%; overflow: hidden; }
+
 body {
   font-size: var(--fs-body);
   line-height: 1.7;
   /* ダブルタップ拡大の 300ms 遅延を消す。
      拡大そのものはピンチで従来どおりできる（user-scalable=no は使わない）。 */
   touch-action: manipulation;
+  /* 日本語を、ことばの途中で折り返さない（Chrome・Chromebook・Android）。長い英数字だけは、途中でも折り返す。 */
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
+  /* 「ー」や小さい「っ」で、行を始めない。 */
+  line-break: strict;
 }
+/* 書いている間に、行の切れ目が動かないように。 */
+textarea { word-break: normal; }
+/* できない端末（iPhone など）では、行の長さをそろえて、最後の 1 文字だけが次の行へ落ちるのを防ぐ。 */
+@supports not (word-break: auto-phrase) { h1, h2, h3, p { text-wrap: balance; } }
 
 /* ---------------------------------------------------------------------------
    画面の高さ。100vh はモバイルのアドレスバー分だけはみ出す。
@@ -56,8 +67,45 @@ body {
    env() をそのまま使うと、ホームバーの無い端末で余白が 0 になり詰まって見えるので
    最低 8px は確保する。 */
 .pb-safe {
-  padding-bottom: calc(8px + var(--safe-b));
+  padding-bottom: calc(6px + var(--safe-b));
 }
+/* 見出しの帯。ホーム画面から開くと、上が時計の行に重なる端末がある。 */
+.pt-safe {
+  padding-top: calc(8px + var(--safe-t));
+  padding-bottom: 8px;
+}
+
+/* 下のタブの名前。320px の端末でも 5 つが 1 行に収まり、広い端末では読みやすい大きさになる。 */
+.nav-label { font-size: clamp(10px, 2.9vw, .75rem); line-height: 1.2; }
+/* スマホを 150〜200% に拡大すると、幅が 200px ほどになる。名前まで入れると 5 つ並ばず、
+   「設定」（書き出しの入口）が画面の外へ出て押せなくなるので、印だけにする。 */
+@media (max-width: 279px) { .nav-label { display: none; } }
+/* 高さの無い画面（横向きのスマホ・拡大した画面）では、見出しの帯を薄くして、中身に場所をゆずる。 */
+@media (max-height: 420px) {
+  .pt-safe { padding-top: calc(2px + var(--safe-t)); padding-bottom: 2px; }
+}
+
+/* 通知の帯の高さ。下のタブや、相談の入力欄に重ねない（data-bar は App.jsx が付ける）。 */
+:root { --bar: 16px; }
+:root[data-bar="nav"] { --bar: 72px; }
+:root[data-bar="form"] { --bar: 88px; }
+:root[data-bar="form"]:not(:has(.action-bar)) { --bar: 16px; }
+:root[data-bar="chat"] { --bar: 150px; }
+@media (min-width: 640px) { :root[data-bar="nav"] { --bar: 20px; } }
+.toast-area { bottom: calc(var(--bar) + var(--safe-b)); }
+/* 窓が開いている間は、上に出す。下のままだと、背の低い画面で、窓の下のボタンに重なって押せない。
+   大きい写真（題の無い窓）では、上に「閉じる」があるので、そのままにする。 */
+:root:has([aria-modal="true"][aria-labelledby]) .toast-area { top: calc(12px + var(--safe-t)); bottom: auto; }
+
+/* 画面の下にいつも見えている、保存などのボタンの帯。 */
+.action-bar {
+  padding-top: 12px;
+  padding-bottom: calc(12px + var(--safe-b));
+}
+/* ⚠️ ふつうの .action-bar より後ろに書く。前に書くと、上書きされて効かない。 */
+@media (max-height: 420px) { .action-bar { padding-top: 6px; padding-bottom: calc(6px + var(--safe-b)); } }
+/* Tab で移った先が、帯の後ろに隠れないように。 */
+main:has(.action-bar) { scroll-padding-bottom: 6rem; }
 
 /* ---------------------------------------------------------------------------
    タッチと操作
@@ -67,16 +115,45 @@ body {
 /* 引っぱり更新の暴発を防ぐ */
 .scroll-area { overscroll-behavior: contain; }
 
-.scrollbar-hide::-webkit-scrollbar { display: none; }
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+/* 横に送る列の、下の棒を消す。指で送れる端末だけ。マウスでは、棒が無いと続きがあることに気づけない。 */
+@media (hover: none), (pointer: coarse) {
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { scrollbar-width: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .scrollbar-hide { scrollbar-width: thin; }
 }
 
-/* キーボードで操作している人にだけ、はっきりした枠を出す */
-:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 2px;
+/* キーボードで操作している人にだけ、はっきりした枠を出す。
+   @layer base に置くのは、outline-none や、内側に出す focus-inset を勝たせるため。 */
+@layer base {
+  :focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+  /* 知らせの帯は、緑・赤・灰の地に白い字。青い枠は見えない。 */
+  .toast-area :focus-visible { outline-color: #fff; }
+}
+/* 画面の端や、はみ出しを切っている箱の中のボタン。外側に出すと、枠が切れて見えない。 */
+@layer components {
+  .focus-inset:focus-visible { outline-offset: -3px; }
+
+  /* 服の名前（ui の Name）。印を入れた切れ目で折り返し、1 行に入らない長い言葉だけを、途中で折り返す。
+     auto-phrase の分かる端末では、それが見つけた切れ目でも折り返す。 */
+  .words { word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+
+  /* 服の写真を並べるます目。スマホでは 2 列、広い画面では入るだけ並べる。 */
+  .tile-grid {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - .375rem)), 1fr));
+  }
+  /* 小さめのます目（コーデに入れる服を選ぶときなど）。スマホでは 3 列。 */
+  .tile-grid-sm {
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(7rem, calc(33.33% - .5rem)), 1fr));
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -84,7 +161,7 @@ body {
    Tailwind の既定は gray-400（#9ca3af）で、白地で 2.54、gray-50 の地で 2.43 しかなく
    AA（4.5）に届かない。「ここに何を書けばよいか」を伝える文なので、読めないと困る。
    gray-500（#6b7280）なら白地で 4.83、gray-50 で 4.63。入力した文字よりは薄いままなので、
-   案内と入力の見分けはつく。クラスを付けていない欄（APIキー・相談の入力）がこれで決まる。
+   案内と入力の見分けはつく。クラスを付けていない欄（相談の入力など）が、これで決まる。
    @layer base に置くのは、各欄の placeholder:text-* のほうを勝たせるため。
    --------------------------------------------------------------------------- */
 @layer base {
@@ -159,6 +236,22 @@ label.tap-44-label {
     border: 2px solid ButtonText;
   }
   .fc-outline { border: 1px solid CanvasText; }
+  /* 選んでいるものは、いつもは地の色で見せている。色が消えるので、枠の太さと色で分かるようにする。 */
+  [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] {
+    border: 3px solid Highlight;
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  /* 絵の色はそのまま残る。灰色の線の♡などが、地の色によっては見えなくなるので、ボタンの字の色にそろえる。 */
+  button svg { color: ButtonText !important; }
+  /* 中の文字が自分の色を持っていると、選んだ地の色の上で読めなくなる。 */
+  [aria-pressed="true"] *, [aria-current="page"] *, [aria-selected="true"] * { color: HighlightText !important; }
+  [aria-pressed="true"] :is(.cal-num, .bg-gray-900) { background: Highlight !important; }
+}
+/* 400% まで大きくすると、上の見出しと下の帯だけで画面が埋まる。下にボタンの帯が出ている間は、画面の切り替えをしまう。 */
+@media (max-height: 240px) and (max-width: 639px) {
+  :root:has(main .action-bar) nav[aria-label="画面の切り替え"] { display: none; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -168,24 +261,8 @@ label.tap-44-label {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes slide-in-from-bottom-2 {
-  from { transform: translateY(0.5rem); }
-  to { transform: translateY(0); }
-}
 @keyframes slide-in-from-bottom-4 {
   from { transform: translateY(1rem); }
-  to { transform: translateY(0); }
-}
-@keyframes slide-in-from-right-4 {
-  from { transform: translateX(1rem); }
-  to { transform: translateX(0); }
-}
-@keyframes slide-in-from-top-2 {
-  from { transform: translateY(-0.5rem); }
-  to { transform: translateY(0); }
-}
-@keyframes slide-in-from-top-5 {
-  from { transform: translateY(-1.25rem); }
   to { transform: translateY(0); }
 }
 @keyframes zoom-in-95 {
@@ -196,12 +273,10 @@ label.tap-44-label {
 .animate-in {
   animation-duration: 300ms;
   animation-timing-function: ease-out;
-  animation-fill-mode: both;
+  /* both にすると、動き終わったあとも transform が効いたまま残り、
+     中に置いた fixed の要素（窓など）が、画面ではなくこの要素を基準に並ぶ。 */
+  animation-fill-mode: backwards;
 }
 .fade-in { animation-name: fade-in; }
-.slide-in-from-bottom-2 { animation-name: slide-in-from-bottom-2, fade-in; }
 .slide-in-from-bottom-4 { animation-name: slide-in-from-bottom-4, fade-in; }
-.slide-in-from-right-4 { animation-name: slide-in-from-right-4, fade-in; }
-.slide-in-from-top-2 { animation-name: slide-in-from-top-2, fade-in; }
-.slide-in-from-top-5 { animation-name: slide-in-from-top-5, fade-in; }
 .zoom-in-95 { animation-name: zoom-in-95, fade-in; }

@@ -51,7 +51,7 @@
     "skips": [
       {
         "id": "D_CANVAS_DPR",
-        "reason": "src/App.jsx の canvas は compressImage が画像を縮めるために使う画面外のもので、toDataURL に渡して捨てる。画面に描かないので devicePixelRatio の補正は意味を持たない（2026-08-22）"
+        "reason": "src/lib/image.js と src/ai/vision.js の canvas は、写真を縮める・切り抜く・AI に渡すために使う画面外のもので、画像にして取り出したら捨てる。画面に描かないので devicePixelRatio の補正は意味を持たない（2026-08-22）"
       }
     ]
   }

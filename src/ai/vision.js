@@ -11,12 +11,17 @@ const MESSAGES = {
   offline: 'AIの準備ができませんでした。インターネットにつないで、もう一度お試しください（準備ができたあとは、圏外でも使えます）',
   unsupported: 'この端末ではAIを動かせませんでした。ブラウザを新しくするか、ほかのタブを閉じてお試しください',
   bad_image: 'この写真は読み取れませんでした。別の写真でお試しください',
+  stopped: 'AIを止めました',
 };
-const fail = (code) => new Error(MESSAGES[code]);
+/** friendly … そのまま画面に出してよい文 / code … わけ（offline, unsupported, bad_image, stopped） */
+const fail = (code) => Object.assign(new Error(MESSAGES[code]), { friendly: true, code });
 
 // --- 進みぐあい -------------------------------------------------------------
 const listeners = new Set();
-const report = (text) => listeners.forEach((fn) => fn(text));
+const tell = (text) => listeners.forEach((fn) => fn(text));
+// いましている仕事の文。AI の読みこみの文で上書きしたあと、ここから元に戻す。
+let doing = '';
+const report = (text) => { doing = text; tell(text); };
 /** AI の準備や見くらべの進みぐあいを受けとる。何もしていないときは空文字。 */
 export const onAiProgress = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -33,21 +38,33 @@ const stop = (code) => {
   waiting.clear();
 };
 
+const mb = (bytes) => Math.round(bytes / 1024 / 1024);
 const getWorker = () => {
   if (worker) return worker;
+  // 2 回目からは端末の中の控えを読むだけなので、「はじめの 1 回」とは言わない。
+  let first = false;
+  isAiReady().then((ready) => { first = !ready; });
   worker = new Worker(new URL('./vision.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
-    if ('progress' in data) {
-      report(data.progress < 100 ? `AIを準備しています… ${data.progress}%（はじめの1回だけ）` : 'AIを準備しています…');
+    if ('got' in data) {
+      if (data.got < data.total) tell(first ? `AIを読みこんでいます… ${mb(data.got)}/${mb(data.total)}MB（はじめの1回だけ）` : 'AIを動かす準備をしています…');
+      else tell(doing || 'AIを動かす準備をしています…');
       return;
     }
     const job = waiting.get(data.id);
     waiting.delete(data.id);
     if (data.error) job?.reject(fail(data.error)); else job?.resolve(data.result);
   };
-  worker.onerror = () => stop('unsupported');
+  const mine = worker;
+  worker.onerror = async () => {
+    // Worker のファイルそのものが取れないときも、ここに来る。「端末が古い」と誤って伝えない。
+    const code = navigator.onLine === false || !(await isAiReady()) ? 'offline' : 'unsupported';
+    if (worker === mine) stop(code);
+  };
   return worker;
 };
+/** いまの仕事をやめる。待っていたものは、code が 'stopped' の失敗になる。 */
+export const cancelAi = () => stop('stopped');
 
 const MODELS = Object.fromEntries(['vision', 'textFind', 'textRead'].map((k) => [k, MODEL[k]]));
 
@@ -89,6 +106,7 @@ const cut = (img, top = 0, height = 1) => {
 /** 写真を見る。regions は [上端, 高さ] の並び。省くと写真の真ん中を見る。 */
 export const look = async (src, regions = [[0, 1]]) => {
   const img = await decode(src);
+  report('写真を見ています…');
   try {
     return await Promise.all(regions.map(([top, height]) => run(cut(img, top, height))));
   } finally {
@@ -138,6 +156,18 @@ export const readText = async (src) => {
   }
 };
 
+// --- 先に準備しておく -------------------------------------------------------
+/** AI の部品をぜんぶ読みこむ。Wi-Fi のある所で済ませておきたいときに使う。 */
+export const prepareAi = async () => {
+  report('AIを動かす準備をしています…');
+  try { await run(new Uint8ClampedArray(64 * 64 * 4).fill(255), { kind: 'read', w: 64, h: 64 }); } finally { report(''); }
+};
+
+/** AI の部品が、もうこの端末に控えてあるか（控えがあれば、圏外でも使える）。 */
+export const isAiReady = async () => {
+  try { return (await Promise.all(Object.values(MODELS).map((m) => caches.match(new URL(m.file, document.baseURI).href)))).every(Boolean); } catch { return false; }
+};
+
 // --- 手持ちの服の控え -------------------------------------------------------
 // 服の本体とは別のデータベースに置く。消えても作り直せるもので、書き出しにも含めない。
 const openCache = () => new Promise((resolve, reject) => {
@@ -161,16 +191,18 @@ const cacheOp = async (mode, op) => {
 // 写真か AI のどちらかが替わったら、見直す。
 const stamp = (item) => `${MODEL.vision.sha256.slice(0, 8)}:${item.imageUrl.length}:${item.imageUrl.slice(-32)}`;
 
+/** 前に見た結果の控え。ID → 結果の Map。まだ見ていない服は入らない。 */
+export const readLooks = async (items) => {
+  const saved = new Map((await cacheOp('readonly', (s) => s.getAll()).catch(() => []))?.map((r) => [r.id, r]));
+  return new Map(items.filter((i) => i.imageUrl && saved.get(i.id)?.stamp === stamp(i)).map((i) => [i.id, saved.get(i.id).look]));
+};
+/** 見た結果を、服の控えにする。写真を見て登録した服は、これで見直さずに済む（look は item の写真を見たものに限る）。 */
+export const saveLook = (item, result) => cacheOp('readwrite', (s) => s.put({ id: item.id, stamp: stamp(item), look: result })).catch(() => {});
+
 /** 手持ちの服を見る。1 度見たものは控えを使う。返り値は ID → 結果の Map。 */
 export const lookAtItems = async (items) => {
-  const targets = items.filter((i) => i.imageUrl);
-  const saved = new Map((await cacheOp('readonly', (s) => s.getAll()).catch(() => []))?.map((r) => [r.id, r]));
-  const out = new Map();
-  const todo = [];
-  for (const i of targets) {
-    const hit = saved.get(i.id);
-    if (hit?.stamp === stamp(i)) out.set(i.id, hit.look); else todo.push(i);
-  }
+  const out = await readLooks(items);
+  const todo = items.filter((i) => i.imageUrl && !out.has(i.id));
   try {
     for (const [n, item] of todo.entries()) {
       report(`手持ちの服を見くらべています… ${n + 1}/${todo.length}（次からは速くなります）`);
@@ -179,12 +211,27 @@ export const lookAtItems = async (items) => {
       try { img = await decode(item.imageUrl); } catch { continue; }
       const result = await run(cut(img));
       out.set(item.id, result);
-      await cacheOp('readwrite', (s) => s.put({ id: item.id, stamp: stamp(item), look: result })).catch(() => {});
+      await saveLook(item, result);
     }
   } finally {
     report('');
   }
   return out;
+};
+
+/**
+ * まだ見ていない服を、1 着ずつ見て控えておく。進みぐあいは出さない。
+ * 1 着ごとに next() を待ち、false ならそこでやめる。
+ */
+export const lookAhead = async (items, next) => {
+  const done = await readLooks(items);
+  for (const item of items) {
+    if (!item.imageUrl || done.has(item.id)) continue;
+    if (!(await next())) return;
+    let img;
+    try { img = await decode(item.imageUrl); } catch { continue; }
+    await saveLook(item, await run(cut(img)));
+  }
 };
 
 /** もう無い服の控えを片づける。 */
