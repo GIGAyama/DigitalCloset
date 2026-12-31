@@ -163,6 +163,8 @@ export default function ChatView({ mode: first }) {
     setMode(k);
     setAim({ id: talks[k][talks[k].length - 1]?.id, now: true });
   };
+  // 右の「ほかの使い方」は、選んだものが消えて並びが変わる。フォーカスを、上の切りかえへ移しておく。
+  const turnTo = (k) => { change(k); document.getElementById(`tab-${k}`)?.focus({ preventScroll: true }); };
   const restart = () => {
     update(mode, () => []);
     past = { ...past, [mode]: [] };
@@ -220,7 +222,7 @@ export default function ChatView({ mode: first }) {
                 </div>
               )}
             </div>
-            <Side mode={mode} words={words} started={turns.length > 0} onAsk={ask} onMode={change} />
+            <Side mode={mode} words={words} started={turns.length > 0} onAsk={ask} onMode={turnTo} />
           </div>
         </div>
         <div className="action-bar sticky bottom-0 z-20 px-4 sm:px-6 bg-white border-t border-gray-200">

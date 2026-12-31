@@ -94,12 +94,6 @@ export function ClosetProvider({ children }) {
   }, [showToast]);
 
   useEffect(() => { whenBlocked(() => setStatus((s) => (s === 'ready' ? s : 'blocked'))); }, []);
-  useEffect(() => { reload(); }, [reload]);
-  useEffect(() => {
-    if (!channel) return undefined;
-    channel.onmessage = () => reload();
-    return () => { channel.onmessage = null; };
-  }, [reload]);
   // 利用者が自分のキーを入れていた頃の控えを片づける。もう使わない秘密の文字列を、端末に残さない。
   useEffect(() => {
     try { localStorage.removeItem('giga_closet_api_key'); localStorage.removeItem('giga_closet_gemini_model'); } catch { /* 使えない設定の端末 */ }
@@ -309,8 +303,15 @@ export function ClosetProvider({ children }) {
       };
     };
     const all = { addItems, patchItem, patchItems, setPhotos, removeItem, addWears, removeWears, restoreWears, saveCoord, removeCoord, setNote, saveWish, removeWish, setOption, renameOption, importAll };
-    return { ...Object.fromEntries(Object.entries(all).map(([k, fn]) => [k, inOrder(fn)])), reload };
+    // 読みなおすのも、同じ列に並べる。書いている途中に読みはじめると、書きおわった画面を、読んだ古い内容で上書きしてしまう。
+    return Object.fromEntries(Object.entries({ ...all, reload }).map(([k, fn]) => [k, inOrder(fn)]));
   }, [showToast, reload]);
+  useEffect(() => {
+    actions.reload();
+    if (!channel) return undefined;
+    channel.onmessage = () => actions.reload();
+    return () => { channel.onmessage = null; };
+  }, [actions]);
 
   const derived = useMemo(() => ({
     active: data.items.filter((i) => !i.disposedAt),

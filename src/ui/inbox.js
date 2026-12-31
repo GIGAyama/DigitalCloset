@@ -17,6 +17,9 @@ export const deliver = (files) => {
 /** 次に開く画面に渡す。いまの画面が写真を受けとる画面でも、そこへは届けない。このあとすぐ go() で画面を開く。 */
 export const leave = (files) => { waiting = files; };
 
+/** 取っておいた写真を捨てる。画面を開くのをやめたとき。残すと、あとで開いた別の画面に、いきなり入る。 */
+export const forget = () => { waiting = []; };
+
 /** 写真を受けとる。fn には File の並びが届く。画面が開いている間だけ効く。 */
 export const useInbox = (fn) => {
   const taker = useRef(fn);

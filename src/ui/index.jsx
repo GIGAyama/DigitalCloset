@@ -5,6 +5,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
 import { useBackToClose, useNav } from '../nav.jsx';
+import { forget } from './inbox.js';
 
 export const cx = (...list) => list.filter(Boolean).join(' ');
 
@@ -301,6 +302,6 @@ export function LeaveGuard({ when, title = '入力をやめて戻りますか？
   return (
     <Confirm open={Boolean(leave)} history={false} danger title={title} message={message} confirmText={confirmText} cancelText={cancelText}
       onConfirm={() => { const go = leave; setLeave(null); go(); }}
-      onCancel={() => { setLeave(null); setRound((n) => n + 1); }} />
+      onCancel={() => { forget(); setLeave(null); setRound((n) => n + 1); }} />
   );
 }

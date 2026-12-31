@@ -78,10 +78,14 @@ export function ReadingProvider({ children }) {
           if (err?.code === 'stopped') continue;          // 画面の「やめる」で AI が止まった。もう 1 度読む
           if (err?.code !== 'bad_image') throw err;
         }
+        // 読んでいる間に消された服は、とばす。書こうとして止まると、残りの服が読まれないままになる。
+        const erased = () => !latest.current.byId.has(item.id);
+        if (erased()) continue;
         // 確かめる画面は、服が「確かめ待ち」になるとすぐ、見た結果から候補を出す。先に書き終えておく。
         if (result?.look) await m.saveLook({ ...item, imageUrl: result.image || item.imageUrl }, result.look);
         // 読んでいる間に自分で直した服には、手を出さない。
         const ok = await patchItem(item.id, (cur) => (cur.todo !== 'read' ? {} : { ...(result && fillBlank(cur, result.data).next), ...(result?.image && cur.imageUrl === item.imageUrl && { imageUrl: result.image }), todo: 'check' }));
+        if (!ok && erased()) continue;
         if (!ok) throw Object.assign(new Error('読みとった内容を保存できませんでした'), { friendly: true });
         given.current.delete(item.id);
         // 画面の描きなおしを待ってから、次へ進む。

@@ -25,7 +25,8 @@ export const useShortcuts = (keys) => {
   now.current = keys;
   useEffect(() => {
     const onKey = (e) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || document.querySelector('[aria-modal="true"]')) return;
+      // ブラウザの自動入力は、キーの名前の無い合図を送ってくる。
+      if (!e.key || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || document.querySelector('[aria-modal="true"]')) return;
       const mod = e.ctrlKey || e.metaKey;
       const run = now.current[mod ? `Mod+${e.key}` : e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!run || (!mod && typing(e.target) && e.key !== 'Escape')) return;

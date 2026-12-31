@@ -43,7 +43,7 @@ export function Notice() {
       return { icon: Hourglass, text: ask(name.length > 16 ? `${[...name].slice(0, 15).join('')}…` : name), quiet: ask(name), label: '考える', nav: 'wishes', run: () => go({ view: 'wishes' }) };
     }
     if (shouldBackUp({ items, last, later, today })) {
-      return { icon: Download, text: 'この端末の服の記録を、書き出しておきませんか', label: '書き出す', nav: 'backup', run: () => go({ tab: 'settings', view: 'main' }), close: () => { document.querySelector('[data-nav="today"]').focus({ preventScroll: true }); keep(LATER, today); setLater(today); } };
+      return { icon: Download, text: 'この端末の服の記録を、書き出しておきませんか', label: '書き出す', nav: 'backup', run: () => go({ tab: 'settings', view: 'main' }), close: () => { document.querySelector('[data-nav="today"]')?.focus({ preventScroll: true }); keep(LATER, today); setLater(today); } };
     }
     return null;
   };

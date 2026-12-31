@@ -57,7 +57,10 @@ export const useAi = () => {
     try {
       const m = await loadAi();
       module.current = m;
-      if (photo && !asked && !(await m.isAiReady())) {
+      const ready = !photo || asked || await m.isAiReady();
+      // ここまでの間に、画面を離れたか、「やめる」を押した。窓を出しても答える人がいないので、いつまでも待つことになる。
+      if (turn.current !== mine) return undefined;
+      if (!ready) {
         if (navigator.onLine === false) throw Object.assign(new Error(OFFLINE), { friendly: true });
         show({ asking: true });
         const ok = await new Promise((resolve) => { reply.current = resolve; });
