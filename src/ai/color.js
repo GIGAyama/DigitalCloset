@@ -16,8 +16,8 @@ const SAMPLES = {
 
 const ALIASES = {
   ホワイト: /白|ホワイト|アイボリー|生成|white|ivory/i, ブラック: /黒|ブラック|black/i, グレー: /グレー|灰|チャコール|gr[ae]y/i,
-  ネイビー: /ネイビー|紺|navy/i, 水色: /水色|サックス|ライトブルー|空色|light ?blue/i, ブルー: /ブルー|青|blue/i,
-  ワインレッド: /ワイン|ボルドー|バーガンディ|えんじ|wine|burgundy/i, ピンク: /ピンク|桃|pink/i, オレンジ: /オレンジ|橙|orange/i,
+  ネイビー: /ネイビー|紺|navy/i, 水色: /水色|サックス(?:ブルー)?|ライトブルー|空色|light ?blue/i, ブルー: /ブルー|青|blue/i,
+  ワインレッド: /ワイン(?:レッド)?|ボルドー|バーガンディ|えんじ|wine|burgundy/i, ピンク: /ピンク|桃|pink/i, オレンジ: /オレンジ|橙|orange/i,
   レッド: /レッド|赤|red/i, カーキ: /カーキ|オリーブ|khaki|olive/i, ベージュ: /ベージュ|キャメル|beige|camel/i,
   ブラウン: /ブラウン|茶|brown/i, イエロー: /イエロー|黄|マスタード|yellow/i, グリーン: /グリーン|緑|green/i, パープル: /パープル|紫|ラベンダー|purple/i,
 };
@@ -44,6 +44,17 @@ const PALETTE = Object.entries(SAMPLES).flatMap(([name, list]) => list.map((h) =
 
 /** 利用者の書いた色名を、こちらの色名へ読みかえる。分からなければ null。 */
 export const canonicalColor = (name) => Object.keys(ALIASES).find((k) => ALIASES[k].test(name || '')) || null;
+/** 色の名前を見せる丸の色（'#1e2943'）。どの色か分からない名前なら null。 */
+export const swatch = (name) => { const hit = SAMPLES[canonicalColor(name)]; return hit ? `#${hit[0]}` : null; };
+
+/** 1 つの言葉を、色と残りに分ける。「黒パンツ」→ ['ブラック', 'パンツ']。色が無ければ [null, もとの言葉]。 */
+export const splitColor = (word) => { const k = canonicalColor(word); return k ? [k, word.replace(ALIASES[k], '')] : [null, word]; };
+
+/** 文章の中の色を、ぜんぶ。「ワインレッド」を「レッド」とも読まないよう、見つけた言葉は消しながら探す。 */
+export const colorsInText = (text) => {
+  let rest = String(text || '');
+  return Object.keys(ALIASES).filter((k) => { const hit = ALIASES[k].test(rest); if (hit) rest = rest.replace(ALIASES[k], ' '); return hit; });
+};
 
 /** 利用者の候補の中から、その色を表すものを選ぶ。 */
 export const pickUserColor = (color, options) => {

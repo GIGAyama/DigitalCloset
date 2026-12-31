@@ -125,35 +125,26 @@ const labelled = (lines, label) => {
   return '';
 };
 
-/** 文字の無い、いちばん広い帯。商品ページでは、そこに商品の写真がある。 */
-const photoBand = ({ lines, h }) => {
-  let end = 0;
-  let best = [0, 0];
-  for (const l of [...lines, { y0: h, y1: h }].sort((a, b) => a.y0 - b.y0)) {
-    if (l.y0 - end > best[1] - best[0]) best = [end, l.y0];
-    end = Math.max(end, l.y1);
-  }
-  return best[1] - best[0] > h * 0.2 ? [best[0] / h, (best[1] - best[0]) / h] : null;
-};
-
 /**
  * pages … 写真 1 枚ごとの { w, h, lines: [{ text, sure, x0, y0, x1, y1 }] }
- * 返り値の isPage は「商品ページらしいか」。ふつうの服の写真に写った文字を、
+ * 返り値の isPage は「商品ページか、品質表示らしいか」。ふつうの服の写真に写った文字を、
  * 商品名や値段と思いこまないために使う。
+ * at は、値段が何枚目の写真のどこにあったか。商品の写真を探す手がかりになる
+ * （商品名は手がかりにしない。Tシャツに書いてある字を、商品名と読みちがえることがある）。
  */
 export const readPage = (input) => {
-  const pages = input.map((p) => {
+  const pages = input.map((p, n) => {
     // 時計があれば、その行は端末の表示（電池や電波）なので除く。切り抜いた写真には無い。
     const clock = p.lines.find((l) => l.y0 < p.w * 0.1 && /^\D{0,2}\d{1,2}[:：]\d{2}/.test(l.text));
     const top = clock ? clock.y1 : -1;
-    return { ...p, lines: p.lines.filter((l) => l.sure > 0.6 && plain(l.text) && (l.y0 + l.y1) / 2 > top).sort((a, b) => a.y0 - b.y0) };
+    return { ...p, n, lines: p.lines.filter((l) => l.sure > 0.6 && plain(l.text) && (l.y0 + l.y1) / 2 > top).sort((a, b) => a.y0 - b.y0) };
   });
   const lines = pages.flatMap((p) => p.lines);
   // 2 枚目からは「おすすめ商品」の値段が混ざりやすい。前の写真にあれば、そちらを使う。
   const cost = pages.map((p) => prices([p])[0]).find(Boolean);
   const material = readMaterial(pages.map((p) => inRows(p.lines)).join('\n'));
   const isPage = Boolean(cost || material);
-  const out = { isPage, photo: null };
+  const out = { isPage, at: null };
   if (material) out.material = material;
 
   const tag = pages.map((p) => labelled(p.lines, 'ブランド|brand')).find((v) => v && v.length <= 40 && !isMall(v));
@@ -163,16 +154,16 @@ export const readPage = (input) => {
     return { ...out, ...(logo && { brand: logo }) };
   }
 
-  // 発売年が書いてあっても、買った年とは限らないので、購入年には入れない。
+  // 発売年が書いてあっても、買った年とは限らないので使わない（購入年には、登録した年を入れておく）。
   const tone = labelled(lines, 'カラー|色|colou?r');
   // 「ネイビー / ブラック」のように並んでいるときは、どれを買うのか分からない。
   if (tone && !/[/／、,|]/.test(tone) && canonicalColor(tone)) out.color = canonicalColor(tone);
 
-  if (!cost) return { ...out, ...(tag && { brand: tag }), photo: pages[0] ? photoBand(pages[0]) : null };
+  if (!cost) return { ...out, ...(tag && { brand: tag }) };
   out.price = cost.value;
 
   const { page } = cost;
-  out.photo = page === pages[0] ? photoBand(page) : null;
+  out.at = { page: page.n, lines: [cost.line] };
   const tall = (l) => l.y1 - l.y0;
   const head = page.lines.filter((l) => l.y0 < cost.line.y0);
   // アドレス欄。空白の無い英字で、画面の上のほうにある。
@@ -195,7 +186,8 @@ export const readPage = (input) => {
   const first = whole[0];
   if (title) {
     const latinEnd = (a, b) => /[A-Za-z0-9.,]$/.test(a) && /^[A-Za-z0-9]/.test(b);
-    out.name = whole.map((l) => l.text.trim()).reduce((a, b) => a + (latinEnd(a, b) ? ' ' : '') + b).replace(/\s+/g, ' ').slice(0, 60);
+    out.name = whole.map((l) => l.text.trim()).reduce((a, b) => a + (latinEnd(a, b) ? ' ' : '') + b).replace(/\s+/g, ' ')
+      .replace(/([ァ-ヶ])[-−–—](?![A-Za-z0-9])/g, '$1ー').slice(0, 60);   // 「スカ-ト」を「スカート」に
   }
 
   const latin = (l) => /^[A-Za-zÀ-ÿ0-9 .,&'’・·•×+\-®™]+$/.test(l.text) && /[A-Za-z]{3}/.test(l.text);

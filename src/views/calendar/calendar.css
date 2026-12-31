@@ -1,0 +1,68 @@
+/*
+ * カレンダーの月の表。
+ *
+ * ます目の高さは画面の高さから、ます目の中に出すものは、ます目の幅から決める。
+ * どちらもクラスで書くと読めなくなるので、ここに置く。
+ *   --row   … 1 週ぶんの高さ。スマホでは、6 週ある月でも、月の表が画面の 6 割に収まるようにする
+ *   --thumb … ます目の中の写真の大きさ
+ *   --beside … 写真の右に「+2」を並べて入る大きさ。背の低います目では、下の行に送ると、ます目がのびてしまう
+ * ⚠️ 日付は押す所なので、44px より低くしない。
+ */
+.cal {
+  --vh: 1vh;
+  --beside: 1.75rem;
+  --row: max(44px, min(4.25rem, (60 * var(--vh) - 4.75rem) / 6));
+  --thumb: max(1.25rem, min(2rem, var(--row) - 1.625rem, var(--beside)));
+}
+@supports (height: 1dvh) { .cal { --vh: 1dvh; } }
+@supports (width: 1cqi) { .cal { --beside: calc(100cqi - 1.3rem); } }
+@media (min-width: 768px) {
+  .cal { --row: max(44px, min(5.25rem, (100 * var(--vh) - 14rem) / 6)); --thumb: max(1.25rem, min(2.25rem, var(--row) - 2.75rem)); }
+}
+@media (min-width: 1024px) {
+  .cal { --row: max(44px, min(7.5rem, (100 * var(--vh) - 13.5rem) / 6)); --thumb: max(1.25rem, min(2.5rem, var(--row) - 2.5rem)); }
+}
+/* 横向きのスマホ */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  .cal { --row: max(44px, (100 * var(--vh) - 7rem) / 6); --thumb: max(1.25rem, min(2rem, var(--row) - 1.625rem, var(--beside))); }
+}
+.cal-day { min-height: var(--row); }
+.cal-thumb { width: min(var(--thumb), 100%); aspect-ratio: 1; }
+
+/*
+ * 表の右に「選んだ日」が並ぶ画面では、右を下まで送っても、表を残しておく。
+ * 表が画面より高いとき（文字を大きくしている人、6 週ある月）は、下の週が見えるところまで送ってから止める。
+ *   --spare … 画面の高さから、表の高さを引いたもの。MonthTable が測って入れる
+ */
+@media (min-width: 768px) {
+  .cal-side { position: sticky; top: min(1rem, var(--spare, 0px) - 3.25rem); }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  .cal-side { position: static; }
+  .cal-box { position: sticky; top: min(0px, var(--spare, 0px)); }
+}
+
+/* 月の名前の幅を決めておく。「9月」と「12月」で「次の月」のボタンがずれると、続けて押せない。 */
+.cal-month { min-width: 8rem; }
+.cal-box { container: table / inline-size; }
+/* 「1年前」は「日ごとに見る」の窓の中にもあるので、せまければ、ここには出さない。ボタンが 2 段になると、月の表が下がる。 */
+@container table (max-width: 25rem) { .cal-today ~ .cal-ago { display: none; } }
+@container table (max-width: 21.5rem) { .cal-ago { display: none; } .cal-month { min-width: 7.5rem; } .cal-tools { gap: 0; padding-right: 0; } }
+@container table (max-width: 15rem) { .cal-month { min-width: 0; font-size: .875rem; } .cal-month svg { display: none; } }
+
+/*
+ * 行事の印 … せまければ丸、2 文字が入れば 2 文字、広ければ名前。
+ * 写真 … せまければ 1 枚と「+2」、広ければ 2 枚と「+1」。
+ * 幅で切りかえる書き方が分からない古いブラウザでは、せまいときの形になる。
+ */
+.cal-in { container: day / inline-size; }
+.cal-short, .cal-name, .cal-second, .cal-more2 { display: none; }
+@container day (min-width: 2.85rem) { .cal-dot { display: none; } .cal-short { display: block; } }
+@container day (min-width: 5rem) { .cal-short { display: none; } .cal-name { display: block; } }
+@container day (min-width: 6.25rem) { .cal-more1 { display: none; } .cal-second { display: flex; } .cal-more2 { display: block; } }
+@container day (max-width: 1.75rem) {
+  .cal-more1 { display: none; }
+  .cal-top { gap: 0; }
+  .cal-num { min-width: 0; padding: 0; font-size: min(.75rem, 60cqi); }
+  .cal-dot { width: min(.25rem, 18cqi); height: min(.25rem, 18cqi); margin-right: 0; }
+}

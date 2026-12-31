@@ -16,6 +16,17 @@
   "background_color": "#f9fafb",
   "theme_color": "#1d4ed8",
   "categories": ["lifestyle", "utilities", "productivity"],
+  "shortcuts": [
+    { "name": "アイテムを追加", "short_name": "追加", "url": "./?go=add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "きょう着た服を記録", "short_name": "きょうの記録", "url": "./?go=calendar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "AI相談室", "short_name": "AI相談", "url": "./?go=chat", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "photos", "accept": ["image/*"] }] }
+  },
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
