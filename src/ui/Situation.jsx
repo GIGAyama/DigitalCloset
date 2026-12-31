@@ -11,12 +11,12 @@ export const situationNames = ({ scene, weather }) => [scene && SCENES.find(([v]
 /** 選んだものを、AI に渡す 1 つの文にする。 */
 export const requestText = ({ scene, weather }, text = '') => [scene, weather, text.trim()].filter(Boolean).join('、');
 
-/** 場面と、暑さ寒さを選ぶ。天気を外へ取りに行かなくても、1 回押すだけで伝わるように。 */
-export function Situation({ value, onChange }) {
+/** 場面と、暑さ寒さを選ぶ。予報とちがうと感じたときや、予報を使わないときに、1 回押すだけで伝わるように。forecast … 天気予報に合わせているか */
+export function Situation({ value, onChange, forecast = false }) {
   return (
     <div className="space-y-2.5">
       <Chips label="どんな日ですか" options={SCENES} value={value.scene} onChange={(scene) => onChange({ ...value, scene })} />
-      <Chips label="暑さ・寒さ" options={WEATHERS} value={value.weather} onChange={(weather) => onChange({ ...value, weather })} />
+      <Chips label="暑さ・寒さ" options={forecast ? [['', '予報どおり'], ...WEATHERS.slice(1)] : WEATHERS} value={value.weather} onChange={(weather) => onChange({ ...value, weather })} />
     </div>
   );
 }

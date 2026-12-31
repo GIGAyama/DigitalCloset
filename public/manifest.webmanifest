@@ -17,6 +17,7 @@
   "theme_color": "#1d4ed8",
   "categories": ["lifestyle", "utilities", "productivity"],
   "shortcuts": [
+    { "name": "きょうのおすすめ", "short_name": "おすすめ", "url": "./?go=coord", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "アイテムを追加", "short_name": "追加", "url": "./?go=add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "きょう着た服を記録", "short_name": "きょうの記録", "url": "./?go=calendar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "AI相談室", "short_name": "AI相談", "url": "./?go=chat", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }

@@ -14,6 +14,10 @@ import { NEUTRALS, canonicalColor, colorInText, colorsInText } from './color.js'
 const CEREMONY = /フォーマル|礼服|喪服|式典|セレモニー/;
 const STIFF = /スーツ|ビジネス|ワイシャツ|ドレスシャツ/;
 const SPORTY = /ジャージ|速乾|スポーツ|ランニング|トレーニング|体操|体育館|上履き|内履き|部屋着|パジャマ|作業/;
+// 雨の日に使える作りと、ぬれると傷んだり、しみになったりする作り。
+const RAINY = /レイン|雨|長靴|防水|撥水|はっ水|ゴアテックス|GORE-?TEX|ナイロン|マウンテンパーカー/i;
+const RAIN_ONLY = /レイン|雨(?!晴)|長靴|カッパ|合羽/;
+const FRAIL = /スエード|スウェード|ヌバック|キャンバス|メッシュ|エスパドリーユ/;
 
 /** 服 1 着を、組み合わせを考えるための形にする。利用者の書いたことを AI の見立てより優先する。 */
 export const profile = (item, look = null) => {
@@ -30,6 +34,7 @@ export const profile = (item, look = null) => {
     seasons: item.seasons?.length ? item.seasons : (TYPES[type]?.seasons || SEASONS),
     formal: STIFF.test(item.name) || CEREMONY.test(item.name) ? Math.max(formal, 2.8) : SPORTY.test(item.name) ? Math.min(formal, 0.4) : formal,
     ceremony: CEREMONY.test(item.name),
+    dry: RAINY.test(item.name), frail: FRAIL.test(item.name), rainOnly: RAIN_ONLY.test(item.name),
     vec: look?.vec || null,
   };
 };
@@ -77,6 +82,24 @@ const degrees = (t) => {
   // 「1度も着ていない」「1度だけ着た」は、気温ではない。
   const all = [...t.matchAll(/(マイナス|氷点下|-)?\s*(\d{1,2})(?:\.\d)?\s*(?:度(?!目|も[着履使な]|だけ|と[着履])|℃|°)/g)].map((m) => Number(m[2]) * (m[1] ? -1 : 1)).filter((n) => n <= 45);
   return all.length ? Math.max(...all) : null;
+};
+
+/**
+ * 気温と暦から、どの季節の服がよいか。25 度から夏の服、12 度より下は冬の服を目安にする。
+ * 1 月の 15 度に春の服、6 月の 24 度に合いの服を出すと、着る人の感じ方とずれるので、いまの季節のほうへ少し寄せる。
+ */
+const seasonAt = (temp, today) => {
+  const now = seasonNow(today);
+  if (temp >= (now === '夏' ? 22 : 25)) return '夏';
+  if (temp < (now === '冬' ? 18 : 12)) return '冬';
+  return midSeason(today);
+};
+const midSeason = (today) => (today.getMonth() < 7 ? '春' : '秋');
+/** 季節の境目の気温の日に、着てもよい、となりの季節。3 月の 15 度なら冬の服、10 月の 24 度なら夏の服も着る。無ければ null。 */
+const besideOf = (season, temp, today) => {
+  if (temp >= 12 && temp < 18) return season === '冬' ? midSeason(today) : '冬';
+  if (temp >= 22 && temp < 26) return season === '夏' ? midSeason(today) : '夏';
+  return null;
 };
 
 // 打ち消す言葉。「スカートじゃない」「黒以外」「革靴は避けたい」「ニットは着たくない」「赤はやめて」
@@ -137,7 +160,7 @@ export const readAs = (req) => {
 /** 要望の文から、分かることだけを取り出す。分からないことは勝手に決めない。 */
 export const readRequest = (text = '', today = new Date()) => {
   const t = String(text).normalize('NFKC');
-  // 気温が書いてあれば、月よりも確か。25度から夏の服、12度より下はコート、5度より下はダウンを目安にする。
+  // 気温が書いてあれば、月よりも確か。12度より下はコート、5度より下はダウンを目安にする。
   const said = degrees(t);
   const mild = said === null ? MILD.find(([re]) => re.test(t)) : null;
   const temp = said ?? mild?.[2] ?? null;
@@ -145,7 +168,7 @@ export const readRequest = (text = '', today = new Date()) => {
   const cold = temp !== null ? temp < 12 : /寒|冷え|雪|防寒|(?:暖|温|あたた)か(?:い(?=服|格好|コーデ|の[がを])|く(?!な))|もっと(?:暖|温|あたた)/.test(t);
   const hot = temp !== null ? temp >= 25 : /暑|蒸し|猛暑|涼し(?:い(?=服|格好|コーデ|の[がを])|く(?!な))|もっと涼し/.test(t);
   const now = seasonNow(today);
-  const byTemp = temp === null ? null : hot ? '夏' : cold ? '冬' : today.getMonth() < 7 ? '春' : '秋';
+  const byTemp = temp === null ? null : seasonAt(temp, today);
   // 「秋冬」のように 2 つあるときは、いまの季節を先にする。
   const seasons = SEASONS.filter((s) => t.includes(s));
   const season = (seasons.includes(now) ? now : seasons[0]) || byTemp || (hot ? '夏' : null) || (cold && now === '夏' ? '秋' : null) || now;
@@ -159,7 +182,29 @@ export const readRequest = (text = '', today = new Date()) => {
     freezing: temp !== null ? temp < 5 : /雪|凍|極寒/.test(t),
     // 上着がいらないくらい。コートは、寒い日か冬だけにする。
     warm: hot || (temp !== null && temp >= 20) || (temp === null && !cold && season === '夏'),
-    early: !cold && season === '秋' && (temp !== null || today.getMonth() < 10),
+    early: !cold && season === '秋' && (temp !== null ? temp >= 16 : today.getMonth() < 10),
+    // 昼でも 1 枚ではすずしい日。
+    brisk: temp !== null && temp >= 12 && temp < 16,
+    also: temp === null || seasons.length ? null : besideOf(season, temp, today),
+  };
+};
+
+/**
+ * 天気予報を、要望に重ねる。day は weather/forecast.js の dayWeather() のまとめ。無ければ、要望のまま返す。
+ * 暑さ・寒さか季節が書いてあれば、そちらを先にする（「寒い」を選んだ人は、予報の数字より寒く感じている）。雨だけは足す。
+ */
+export const withWeather = (req, day, today = new Date()) => {
+  if (!day) return req;
+  const { rain, snow, shower, windy } = day;
+  if (req.temp !== null || req.cold || req.hot || req.freezing || req.named) return { ...req, rain: req.rain || rain, shower: !req.rain && shower };
+  // 風が強い日は、同じ気温でも寒く感じる。
+  const [max, low] = [day.max, day.low].map((n) => n - (windy ? 2 : 0));
+  const cold = max < 12 || (max + low) / 2 <= 10;
+  const season = cold ? '冬' : seasonAt(max, today);
+  return {
+    ...req, season, also: besideOf(season, max, today), cold, hot: max >= 25, temp: day.max, low: day.low, rain: req.rain || rain, shower: !req.rain && shower, snow,
+    freezing: max < 5 || (max < 9 && low < -1) || (snow && max < 8),
+    warm: max >= 20, early: !cold && season === '秋' && max >= 16, brisk: !cold && max < 16,
   };
 };
 
@@ -169,11 +214,11 @@ export const readRequest = (text = '', today = new Date()) => {
  */
 export const mergeRequest = (old, next) => {
   const heat = next.temp !== null || next.cold || next.hot || next.freezing || next.named;
-  const { season, cold, hot, temp, mild, named, freezing, warm, early } = heat ? next : old;
+  const { season, also, cold, hot, temp, mild, named, freezing, warm, early, brisk } = heat ? next : old;
   const { occasion, formal, mourning } = next.occasion ? next : old;
   const both = (a, b, not) => [...new Set([...a, ...b])].filter((w) => !not.includes(w));
   return {
-    season, cold, hot, temp, mild, named, freezing, warm, early, occasion, formal, mourning,
+    season, also, cold, hot, temp, mild, named, freezing, warm, early, brisk, occasion, formal, mourning,
     rain: next.rain || (old.rain && !heat), want: both(old.want, next.want, next.avoid), avoid: both(old.avoid, next.avoid, next.want), plain: `${old.plain} ${next.plain}`.trim(), things: [...old.things, ...next.things],
   };
 };
@@ -185,23 +230,39 @@ const pairsOf = (a) => a.flatMap((x, i) => a.slice(i + 1).map((y) => [x, y]));
 const DARK = ['ブラック', 'ネイビー', 'グレー'];
 // 上に羽織れば、冬でも着られる服。半袖や麻のものと、夏だけの服にしてあるものはのぞく。
 const underLayer = (p, req) => req.season === '冬' && ['shirt', 'blouse'].includes(p.type) && p.seasons.includes('秋') && !/半袖|リネン|麻/.test(p.name);
+// 雨の日の、雨用の靴。レインブーツは秋冬の靴に入れてあることが多いが、梅雨にもはく。にわか雨だけの日には、大げさなので数えない。
+const forRain = (p, req) => req.rain && !req.shower && p.dry && p.slot === 'shoes';
+/** 雨の日に、ぬらしたくない靴や上着か。 */
+const soaks = (p) => !p.dry && (p.frail || ['leathershoes', 'heels', 'sandals', 'leatherjacket'].includes(p.type) || (p.type === 'sneakers' && p.color === 'ホワイト'));
+/** 季節の境目の日に着てもよい、となりの季節の服か。ダウンは、朝が 10 度より下がるときだけ。 */
+const isBeside = (p, req) => p.seasons.includes(req.also) && (p.type !== 'down' || req.low < 10);
 /** 季節に合わない服か。カーディガンの中に着る服は、季節を問わない。 */
-const isOff = (p, req, parts = []) => !p.inner && !p.seasons.includes(req.season) && !(underLayer(p, req) && parts.some((x) => x.slot === 'outer'));
+const isOff = (p, req, parts = []) => !p.inner && !p.seasons.includes(req.season) && !isBeside(p, req) && !forRain(p, req) && !(underLayer(p, req) && parts.some((x) => x.slot === 'outer'));
 const avoided = (p, req) => [p.color, p.type, p.slot].some((k) => k && req.avoid.includes(k));
 /** 式典で、目立たない服か。 */
 const isQuiet = (p) => DARK.includes(p.color) || (p.color === 'ホワイト' && ['shirt', 'blouse'].includes(p.type));
 const single = (p, req) => {
   if (p.inner) return 0.3;
-  let s = p.seasons.includes(req.season) ? 0.5 : underLayer(p, req) ? 0.1 : -0.8;
+  let s = p.seasons.includes(req.season) || forRain(p, req) ? 0.5 : isBeside(p, req) ? 0.3 : underLayer(p, req) ? 0.1 : -0.8;
   if (req.formal !== null) s -= Math.abs(p.formal - req.formal) * 0.8;
   if (req.want.includes(p.color) || req.want.includes(p.type)) s += 0.9;
   if (req.things.some((x) => x.color === p.color && isType(p, x.type))) s += 1.5;
   if (avoided(p, req)) s -= 5;
-  if (req.rain && ['leathershoes', 'heels', 'sandals', 'leatherjacket'].includes(p.type)) s -= 0.8;
-  if (p.type === 'coat' && (req.warm || req.early || req.season === '春')) s -= 0.6;
+  if (req.rain) {
+    if (soaks(p)) s -= 0.8;
+    if (forRain(p, req)) s += 0.8;
+    // 雨を通しにくい上着は、少しだけ前に出す。傘があるので、暑さ寒さに合うことのほうが先。
+    if (p.slot === 'outer' && p.dry) s += 0.4;
+    if (req.snow && p.type === 'boots') s += 0.5;
+  } else if (p.rainOnly) s -= 1.2;   // 晴れの日の長靴
+  if (p.type === 'coat' && (req.warm || req.early || (req.season === '春' && !req.brisk))) s -= 0.6;
+  // 朝でも 10 度ある日に、ダウンは大げさ。
+  if (p.type === 'down' && req.temp !== null && !req.cold && !(req.low < 10)) s -= 1.2;
+  // 昼と朝晩の差が大きい日は、ぬぎ着のしやすいものを前に出す。
+  if (p.type === 'cardigan' && req.low < 17 && !req.cold && !req.hot) s += 0.4;
   if (['knit', 'sweatshirt', 'hoodie', 'boots'].includes(p.type) && (req.warm || req.early)) s -= 0.3;
   if (p.slot === 'outer' && req.freezing) s += { down: 0.7, coat: 0.3 }[p.type] ?? -0.6;
-  else if (p.slot === 'outer' && req.cold) s += { down: 0.2, coat: 0.3, tailored: -0.4 }[p.type] ?? 0;
+  else if (p.slot === 'outer' && req.cold) s += { down: 0.1, coat: 0.4, tailored: -0.4 }[p.type] ?? 0;
   // 礼服やフォーマルの服は、式典のほかではすすめない。
   if (p.ceremony && req.occasion !== 'ceremony') s -= 2;
   if (req.occasion === 'formal' && p.type === 'tailored') s += 0.5;
@@ -222,6 +283,35 @@ const single = (p, req) => {
   return s;
 };
 
+// 1 着で、およそ何度ぶん暖かくなるか。「外の気温＋服の分＝26 度」が目安、という広く使われている数え方による。
+// コートとダウンは同じにして、どちらを着るほどの寒さかは single() の決まりに任せる。
+const HEAT = { tank: 0.5, tshirt: 1, polo: 1.5, top: 2, blouse: 2.5, shirt: 3, longtee: 3, dress: 3, cardigan: 4, sweatshirt: 6, hoodie: 6, knit: 8, tailored: 5, denimjacket: 5, jacket: 5, leatherjacket: 6, coat: 10, down: 10 };
+const heatOf = (p) => {
+  // 冬に着ないニットとコートは、うすいもの。冬にも着るブルゾンは、厚いもの。
+  const winter = p.seasons.includes('冬');
+  const base = p.type === 'knit' && !winter ? 4 : p.type === 'coat' && !winter ? 6 : p.type === 'jacket' && winter ? 7 : HEAT[p.type] ?? (p.slot === 'outer' ? 6 : 3);
+  if (/半袖|ノースリーブ|タンクトップ/.test(p.name)) return Math.min(base, 1.5);
+  const n = base + (/厚手|裏起毛|ボア|フリース|ウール/.test(p.name) || (p.slot === 'dress' && /ニット/.test(p.name)) ? 2 : /薄手|リネン|麻|サマー|メッシュ/.test(p.name) ? -1.5 : 0);
+  // 着る季節は、持ち主が付けた、厚さのいちばんの手がかり。
+  if (p.slot !== 'outer' && winter && !p.seasons.some((s) => s === '春' || s === '夏')) return Math.max(n, 5);
+  return Math.max(0.5, p.seasons.includes('夏') && !p.seasons.some((s) => s === '秋' || s === '冬') ? Math.min(n, 2) : n);
+};
+/**
+ * 気温と、服の暖かさのずれ。ずれが大きいほど、点を引く。
+ * 朝と夜は全部着て、昼は羽織りものをぬいだものとして数える。over … ジャケットの上に重ねるコートがある
+ */
+const misfit = (parts, req) => {
+  if (req.temp === null) return 0;
+  const body = parts.filter((p) => ['tops', 'dress', 'outer'].includes(p.slot));
+  const layer = body.find((p) => p.slot === 'outer') || body.find((p) => p.type === 'cardigan');
+  const sum = (list) => list.reduce((n, p) => n + heatOf(p), 0);
+  // 寒い日は、下に暖かい肌着を着ているものとして数える。
+  const full = sum(body) + (req.cold ? 3 : 0) + (req.over && layer?.type === 'tailored' ? HEAT.coat : 0) - (parts.some((p) => p.type === 'shorts') ? 3 : 0);
+  const cold = 26 - (req.low ?? req.temp - 3) - full - 4;
+  const hot = sum(body.filter((p) => p !== layer)) - Math.max(0, 26 - req.temp) - 2;
+  return Math.min((Math.max(0, cold) + Math.max(0, hot)) * 0.14, 2.5);
+};
+
 export const scoreOutfit = (parts, req, liked = new Set()) => {
   const main = parts.filter((p) => !['bag', 'acc'].includes(p.slot));
   const colors = mean(pairsOf(main).map(([a, b]) => colorFit(a.color, b.color)));
@@ -233,8 +323,21 @@ export const scoreOutfit = (parts, req, liked = new Set()) => {
   const off = main.filter((p) => isOff(p, req, parts)).length;
   const asked = req.want.filter((w) => parts.some((p) => p.color === w || p.type === w)).length;
   const love = pairsOf(parts).filter(([a, b]) => liked.has([a.id, b.id].sort().join())).length;
-  return colors * 2 + mean(parts.map((p) => single(p, req))) * 1.6
+  // 雨の日の靴は、色よりも先に決まる。平均に混ぜるだけだと、色の合う白いスニーカーが、レインブーツより上に来る。
+  // 白いズボンやスカートは、はねた泥が目立つので、後まわしにする。
+  const wet = req.rain ? parts.reduce((n, p) => n + (forRain(p, req) ? 0.4 : soaks(p) || (p.slot === 'bottoms' && p.color === 'ホワイト') ? -0.4 : 0), 0) : 0;
+  return colors * 2 + mean(parts.map((p) => single(p, req))) * 1.6 + wet - misfit(parts, req)
     - Math.max(0, gap - 1.1) * 0.5 - Math.max(0, patterned - 1) * 0.7 - Math.max(0, loud - 2) * 0.5 + Math.min(love, 2) * 0.25 + asked * 0.8 - off * 0.7;
+};
+
+/** 上着を足す組に付ける点。寒いほど高く、暑いと下げる。昼が暖かくても、朝と夜が冷える日は、あったほうがよい。 */
+const outerBonus = (req) => {
+  if (req.occasion === 'ceremony' && !req.hot) return 0.9;
+  if (req.cold || req.season === '冬') return 0.8;
+  if (req.hot || req.season === '夏') return req.low < 17 ? -0.3 : -0.8;
+  if (req.brisk) return 0.6;
+  if (req.low < 15) return 0.35;
+  return req.warm ? -0.3 : 0.15;
 };
 
 /** ジャケットの上に重ねるコートか。寒いときに足すもので、同じ組み合わせかどうかには関わらない。短いダウンは、すそからジャケットが出るので選ばない。 */
@@ -256,6 +359,17 @@ export const likedPairs = (coords = []) => new Set(coords.filter((c) => c.rating
 export const dislikedSets = (coords = [], byId, of = (id) => byId.get(id)) => coords.filter((c) => c.rating === 1 || c.rating === 2)
   .map((c) => mainOf(c.itemIds.map(of).filter(Boolean)).map((p) => p.id))
   .filter((ids) => ids.length >= 2 && ids.every((id) => byId.has(id)));
+
+/**
+ * 日と服で決まる 0〜1 の数。点が同じ服の順番を、日ごとに入れかえるのに使う。
+ * これが無いと、服が多いとき、先に登録した何着かだけがいつも選ばれ、あとの服は一度も出てこない。
+ */
+const lot = (day, id) => {
+  let h = 2166136261;
+  for (const c of `${id} ${day}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
+};
 
 const LONG_DAYS = 30;
 /**
@@ -283,12 +397,15 @@ export const turnsOf = (closet, items, wears, req, today = ymd()) => {
  * 点の高い順に、互いに違うコーデを返す。base を渡すと、必ずその服を含める。
  * tired … 最近着た服の ID → 下げる点。ほかに合う服があれば、そちらを先にする。
  * idle  … 長く着ていない服の ID → 日数。合うときは、少しだけ前に出す。
+ * day   … 日付。点が同じ服の順番を、日ごとに変えるのに使う
  */
-export const buildOutfits = (closet, { base = null, req: asked = readRequest(), liked, count = 3, skip = () => false, tired = new Map(), idle = new Map() } = {}) => {
+export const buildOutfits = (closet, { base = null, req: asked = readRequest(), liked, count = 3, skip = () => false, tired = new Map(), idle = new Map(), day = '' } = {}) => {
   // 主役の服の色や種類は「入れたいもの」ではない。入れたままだと、グレーのスラックスに合う服が全身グレーになる。
-  const req = base ? { ...asked, want: asked.want.filter((w) => w !== base.color && w !== base.type) } : asked;
+  const req = { ...asked, ...(base && { want: asked.want.filter((w) => w !== base.color && w !== base.type) }) };
+  // できた組のジャケットには、あとでコートを重ねる（withCoat）。暖かさは、その分も入れて数える。
+  req.over = (req.cold || req.season === '冬') && closet.some((p) => isOver(p, [{ type: 'tailored' }]) && !isOff(p, req) && !avoided(p, req));
   const pick = (slot, n) => (base?.slot === slot ? [base] : closet.filter((p) => p.slot === slot && p.id !== base?.id)
-    .map((p) => ({ p, s: single(p, req) + (base ? colorFit(p.color, base.color) : 0) }))
+    .map((p) => ({ p, s: single(p, req) + (base ? colorFit(p.color, base.color) : 0) - (tired.get(p.id) || 0) + (idle.has(p.id) ? 0.2 : 0) + lot(day, p.id) * 0.2 }))
     .filter((x) => x.s > -3).sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.p));
   const optional = (slot, n) => { const list = pick(slot, n); return base?.slot === slot ? list : [null, ...list]; };
   // カーディガンは 1 枚では着ないので、中に着る服を足す。
@@ -312,25 +429,26 @@ export const buildOutfits = (closet, { base = null, req: asked = readRequest(), 
 
   const outers = optional('outer', 5);
   const shoes = optional('shoes', 4);
-  const outerBonus = req.occasion === 'ceremony' && !req.hot ? 0.9 : req.cold || req.season === '冬' ? 0.8 : req.hot || req.season === '夏' ? -0.8 : req.warm ? -0.3 : 0.15;
+  const over = outerBonus(req);
   const extra = base && ['bag', 'hat', 'acc'].includes(base.slot) ? [base] : [];
   const all = [];
   for (const body of bodies) for (const o of outers) for (const s of shoes) {
     const parts = [...body, o, s, ...extra].filter(Boolean);
     if (parts.length < 2 || skip(parts)) continue;
-    const turn = (body.some((p) => idle.has(p.id) && p.seasons.includes(req.season)) ? 0.2 : 0) - body.reduce((n, p) => n + (p.inner ? 0 : tired.get(p.id) || 0), 0);
-    all.push({ parts, score: scoreOutfit(parts, req, liked) + (o ? outerBonus : 0) + (s ? 0.25 : 0) + turn });
+    const turn = (body.some((p) => idle.has(p.id) && p.seasons.includes(req.season)) ? 0.2 : 0) - parts.reduce((n, p) => n + (p.inner ? 0 : tired.get(p.id) || 0), 0);
+    all.push({ parts, score: scoreOutfit(parts, req, liked) + (o ? over : 0) + (s ? 0.25 : 0) + turn });
   }
   all.sort((a, b) => b.score - a.score);
 
   const out = [];
   const used = new Map();
   while (out.length < count && all.length) {
-    // 同じ服ばかりが並ばないよう、もう使った服は少しずつ点を下げて選び直す。
+    // 同じ服ばかりが並ばないよう、もう使った服は少しずつ点を下げて選び直す。靴と、寒い日の上着は、毎日使うものなので少しだけ。
+    // ワンピースは、1 着で上と下の 2 着ぶん。トップスは、同じだと、下がちがっても同じ組に見えるので、多めに下げる。
     let bi = 0;
     let bs = -Infinity;
     for (let i = 0; i < all.length; i++) {
-      const s = all[i].score - all[i].parts.reduce((n, p) => n + (p.id === base?.id ? 0 : (used.get(p.id) || 0) * (p.slot === 'shoes' || p.inner ? 0.12 : 0.35)), 0);
+      const s = all[i].score - all[i].parts.reduce((n, p) => n + (p.id === base?.id ? 0 : (used.get(p.id) || 0) * (p.slot === 'shoes' || p.inner || (p.slot === 'outer' && req.cold) ? 0.12 : p.slot === 'dress' ? 0.7 : p.slot === 'tops' ? 0.6 : 0.35)), 0);
       if (s > bs) { bs = s; bi = i; }
     }
     const best = all[bi];
@@ -370,11 +488,33 @@ const q = (p) => `「${p.name}」`;
 /** 季節に合わない服を使うときの、ひとこと。 */
 const offNote = (list, req) => `${list.map(q).join('と')}は${req.season}向きの服ではないので、気温を見て決めてください。`;
 
+const degree = (n) => (n < 0 ? `氷点下${-n}度` : `${n}度`);
+/** 天気予報の気温に、この組でどう備えるか。coat … ジャケットの上に重ねたコート */
+const warmth = (parts, req, coat) => {
+  const outer = parts.find((p) => p.slot === 'outer');
+  const layer = outer || parts.find((p) => p.type === 'cardigan');
+  const chill = `朝と夜は${degree(req.low)}くらい`;
+  if (coat) return `${chill}なので、上に${q(coat)}を重ねます。`;
+  if (req.cold || req.season === '冬') return !outer ? `${chill}です。上着があると安心です。` : outer.type === 'tailored' ? `${chill}です。上にコートを重ねてください。` : `${chill}ですが、${q(outer)}で備えられます。`;
+  if (layer && req.low < 18) return `${chill}なので、${q(layer)}で調節できます。`;
+  if (req.low < (req.hot ? 18 : 16)) return `${chill}まで下がります。羽織るものがあると安心です。`;
+  return parts.every((p) => !isOff(p, req, parts)) ? `どれも、最高${degree(req.temp)}の日に着やすい服です。` : '';
+};
+/** 雨や雪の日の、靴のこと。言うことが無ければ空。 */
+const footing = (parts, req) => {
+  const fall = req.snow ? '雪' : '雨';
+  const shoe = parts.find((p) => p.slot === 'shoes');
+  if (!shoe) return `靴は、${fall}にぬれてもよいものを選んでください。`;
+  if (forRain(shoe, req) || (req.snow && shoe.type === 'boots')) return `${fall}の日なので、靴は${q(shoe)}にしました。`;
+  return soaks(shoe) ? `${q(shoe)}は、${fall}でぬらさないように気をつけてください。` : '';
+};
+
 /**
  * コーデの理由。点になったことだけを、2〜3 文で書く。
  * base … 自分で選んだ主役の服の ID。その服が季節に合わないことは、案ごとにくり返さない（suggest が 1 回だけ伝える）。
+ * told … いっしょに並べる案で、もう伝えた天気のこと。同じ文を、案ごとにくり返さない（ここで書き足す）
  */
-export const explain = (parts, req, liked = new Set(), idle = new Map(), base = null) => {
+export const explain = (parts, req, liked = new Set(), idle = new Map(), base = null, told = new Set()) => {
   const coat = parts.find((p) => isOver(p, parts));
   const main = parts.filter((p) => ['tops', 'bottoms', 'dress', 'outer', 'shoes'].includes(p.slot) && p.color && p !== coat);
   const out = [];
@@ -406,51 +546,76 @@ export const explain = (parts, req, liked = new Set(), idle = new Map(), base = 
   const rested = parts.find((p) => p.slot !== 'shoes' && !p.inner && idle.get(p.id) > 0);
   if (rested) out.splice(1, 0, `${q(rested)}は${idle.get(rested.id)}日ぶりです。`);
   // 気をつけることは、前のほうに置く。文が多いと、うしろから切るため。
-  if (coat) out.splice(1, 0, `上に${q(coat)}を重ねます。`);
+  const weather = [Number.isFinite(req.low) && warmth(parts, req, coat), req.rain && footing(parts, req)].filter((x) => x && !told.has(x));
+  if (Number.isFinite(req.low)) out.splice(1, 0, ...weather.reverse());
+  else if (coat) out.splice(1, 0, `上に${q(coat)}を重ねます。`);
   else if (outer?.type === 'tailored' && (req.cold || req.season === '冬')) out.splice(1, 0, '寒ければ、上にコートを重ねてください。');
   else if (outer && (req.cold || req.season === '冬')) out.push(`寒さには${q(outer)}で備えられます。`);
   else if (outer && req.season !== '夏') out.push(`${q(outer)}は、気温に合わせて脱ぎ着できます。`);
   else if (parts.every((p) => p.seasons.includes(req.season))) out.push(`どれも${req.season}に着られる服です。`);
-  if (req.rain && !parts.some((p) => p.slot === 'shoes')) out.splice(1, 0, '靴は、雨にぬれてもよいものを選んでください。');
+  if (!Number.isFinite(req.low)) out.splice(1, 0, ...weather);
   if (pairsOf(parts).some(([x, y]) => liked.has([x.id, y.id].sort().join()))) out.push('高く評価したコーデの組み合わせも生かしました。');
 
   const off = parts.filter((p) => p.id !== base && isOff(p, req, parts));
   if (off.length) out.push(offNote(off, req));
-  return [...out.slice(0, off.length ? 2 : 3), ...(off.length ? out.slice(-1) : [])].filter((s, i, a) => a.indexOf(s) === i).join('') || '手持ちの服の中で、色と季節がいちばん合う組み合わせです。';
+  const said = [...out.slice(0, off.length ? 2 : 3), ...(off.length ? out.slice(-1) : [])].filter((s, i, a) => a.indexOf(s) === i);
+  weather.filter((x) => said.includes(x)).forEach((x) => told.add(x));
+  return said.join('') || '手持ちの服の中で、色と季節がいちばん合う組み合わせです。';
+};
+
+/** 外から見える服を、上（トップスと上着）と下（ボトムスと靴）の 2 段に分けたもの。小さな絵で見せるため。中に着る服と、コートの下のジャケットは入れない。 */
+const rowsOf = (parts) => {
+  const outer = parts.find((p) => isOver(p, parts)) || parts.find((p) => p.slot === 'outer');
+  return [[...parts.filter((p) => ['tops', 'dress'].includes(p.slot) && !p.inner), outer].filter(Boolean), parts.filter((p) => ['bottoms', 'shoes'].includes(p.slot))].map((row) => row.map((p) => p.id));
 };
 
 /**
  * 手持ちの服からコーデを選ぶ、いちばん外側の入口。相談・AI スタイリスト・きょうのおすすめで使う。
  *   request … 「寒い日の仕事」のような要望。読みとったもの（readRequest の返り値）でもよい
+ *   weather … その日の天気予報（weather/forecast.js の dayWeather()）。無ければ、いまの季節で考える
  *   items … 服。手放したものも入れて渡す（すすめないが、「合わない」と答えた組に何が入っていたかを見る）
  *   base  … 必ず入れる服（profile の形）。無ければ null
  *   seen  … もう見せた組み合わせ（服の ID の並び）。同じものを 2 度出さない
- *   past  … 前の日までに見せた組み合わせ。ほかにあれば、そちらを先にする（着た記録が同じだと、毎日同じ組から始まってしまう）
+ *   past  … 前の日までに見せた組み合わせを、古い順に。ほかにあれば、そちらを先にする（着た記録が同じだと、毎日同じ組から始まってしまう）
  * 「合わない」と答えた組み合わせ（coords の hidden）も、もう出さない。
  * 洗濯中やしまってある服は使わない（base に選んだ服は別）。
- * 返り値は [{ parts, itemIds, reason }]。どの案にも当てはまる注意があれば、配列の note に入れる。
+ * 返り値は [{ parts, itemIds, rows, reason, memo }]。rows は rowsOf() のとおり。memo は、理由から、その日の天気のことをのぞいたもの（コーデに保存して、あとで読むため）。
+ * どの案にも当てはまる注意があれば、配列の note に入れる。
  */
-export const suggest = ({ request = '', items, coords = [], wears = null, today = ymd(), base = null, seen = [], past = [], count = 3, looks = new Map(), now = new Date() }) => {
+export const suggest = ({ request = '', weather = null, items, coords = [], wears = null, today = ymd(), base = null, seen = [], past = [], count = 3, looks = new Map(), now = new Date() }) => {
   const usable = items.filter((i) => isAtHand(i) || i.id === base?.id);
   const closet = usable.map((i) => profile(i, looks.get(i.id)));
   const byId = new Map(closet.map((p) => [p.id, p]));
   const from = base && (byId.get(base.id) || base);
-  const req = typeof request === 'string' ? readRequest(request, now) : request;
+  const req = withWeather(typeof request === 'string' ? readRequest(request, now) : request, weather, now);
   const liked = likedPairs(coords);
   const { tired, idle } = turnsOf(closet, usable, wears, req, today);
-  for (const [id, n] of countBy(past, (ids) => ids)) if (['tops', 'bottoms', 'dress'].includes(byId.get(id)?.slot)) tired.set(id, Math.max(tired.get(id) || 0, Math.min(n * 0.15, 0.5)));
+  // 見せたばかりの服も、少し休ませる。靴と上着は数が少ないので、ほんの少し。
+  for (const [id, n] of countBy(past, (ids) => ids)) {
+    const slot = byId.get(id)?.slot;
+    if (['tops', 'bottoms', 'dress'].includes(slot)) tired.set(id, Math.max(tired.get(id) || 0, Math.min(n * 0.15, 0.5)));
+    else if (slot) tired.set(id, Math.min(n * 0.04, 0.2));
+  }
   const all = new Map(items.map((i) => [i.id, i]));
   const of = (id) => byId.get(id) || (all.has(id) ? profile(all.get(id)) : null);
   // 靴やコートだけが洗濯中でも、「合わない」と答えた組は出さない。
   const refused = coords.filter((c) => c.hidden && mainOf(c.itemIds.map(of).filter(Boolean)).every((p) => byId.has(p.id))).map((c) => c.itemIds);
   const cores = (sets) => sets.map((ids) => core(ids.map((id) => byId.get(id) || (from?.id === id ? from : null)).filter(Boolean)));
   const shown = new Set(cores([...seen, ...refused]));
-  const before = new Set(cores(past));
+  const before = cores(past);
   const disliked = dislikedSets(coords, byId, of);
   const skip = (parts) => shown.has(core(parts)) || disliked.some((ids) => ids.every((id) => parts.some((p) => p.id === id)));
-  const build = (no) => buildOutfits(closet, { base: from, req, liked, count, tired, idle, skip: no });
-  const fresh = before.size ? build((parts) => skip(parts) || before.has(core(parts))) : [];
-  const list = (fresh.length ? fresh : build(skip)).map(({ parts }) => ({ parts, itemIds: parts.map((p) => p.id), reason: explain(parts, req, liked, idle, from?.id) }));
+  const build = (no) => buildOutfits(closet, { base: from, req, liked, count, tired, idle, skip: no, day: today });
+  // 前に見せていないものだけでは数がそろわないときは、見せてから日のたったものから順に、もう一度使う。
+  const picked = [];
+  for (const n of new Set([0, Math.ceil(before.length / 2), before.length])) {
+    if (picked.length >= count) break;
+    const no = new Set([...before.slice(n), ...picked.map((o) => core(o.parts))]);
+    picked.push(...build((parts) => skip(parts) || no.has(core(parts))).slice(0, count - picked.length));
+  }
+  const told = new Set();
+  const calm = { ...req, low: undefined, rain: false };
+  const list = picked.map(({ parts }) => ({ parts, itemIds: parts.map((p) => p.id), rows: rowsOf(parts), reason: explain(parts, req, liked, idle, from?.id, told), memo: explain(parts, calm, liked, idle, from?.id) }));
   const off = from && list.length && list.every((o) => isOff(from, req, o.parts));
   return Object.assign(list, { note: off ? offNote([from], req) : '' });
 };

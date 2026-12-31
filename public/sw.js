@@ -96,7 +96,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (req.method !== 'GET') return;
 
-  // 外の宛先には関わらない（このアプリは外へ通信しない）
+  // 外の宛先には関わらない。天気予報（api.open-meteo.com）は、画面のほうで取り、控えも時刻も画面のほうで見る
   if (url.origin !== location.origin) return;
 
   // 画面遷移は network-first。更新をすぐ届け、圏外なら手元の控えを出す。

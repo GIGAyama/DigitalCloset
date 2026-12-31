@@ -170,7 +170,7 @@ function Shell() {
 /** 開いたときの宛名（?go=…）。ホーム画面のアイコンの長押しと、ほかのアプリの「共有」から来る。 */
 const firstRoute = () => {
   const q = new URLSearchParams(location.search);
-  const to = { add: { view: 'add' }, chat: { view: 'chat' }, calendar: { tab: 'calendar', view: 'main' } }[q.get('go')];
+  const to = { add: { view: 'add' }, chat: { view: 'chat' }, calendar: { tab: 'calendar', view: 'main' }, coord: { tab: 'coord', view: 'main' } }[q.get('go')];
   return to && { tab: 'closet', ...to, ...(q.has('shared') && { shared: true }) };
 };
 

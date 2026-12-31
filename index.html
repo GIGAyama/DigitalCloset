@@ -18,7 +18,10 @@
     style-src に 'unsafe-inline' があるのは、React が style 属性で
     幅や高さを渡す箇所があるため。style 属性は 'unsafe-inline' でしか許可できない。
 
-    connect-src は自分のサイトだけ。AI も端末の中で動くので、外の宛先は 1 つも要らない。
+    connect-src は自分のサイトと、天気予報の api.open-meteo.com だけ。
+    予報を取りに行くのは、都市を選んだ人の端末だけで、送るのは都市の位置だけ
+    （src/weather/）。AI は端末の中で動くので、ほかの宛先は要らない。
+    足すときは quality.config.json の securityExceptions にも書く。
     AI の WebAssembly は Worker の中で動かす。Worker にはこの CSP がかからないので、
     script-src に 'wasm-unsafe-eval' を足さずに済んでいる。
     img-src の data: と blob: は、取り込んだ写真を縮めて data URL にして持つため。
@@ -29,7 +32,7 @@
     style-src 'self' 'unsafe-inline';
     font-src 'self';
     img-src 'self' data: blob:;
-    connect-src 'self';
+    connect-src 'self' https://api.open-meteo.com;
     worker-src 'self';
     manifest-src 'self';
     media-src 'self' blob:;

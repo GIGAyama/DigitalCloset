@@ -18,6 +18,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { scanPage } from '../.claude/skills/giga-measure/scripts/inpage.mjs';
+import { PLACE, reply } from './fake-forecast.mjs';
 
 // playwright は「測るため」だけに要るもので、アプリの実行にも CI の品質ゲートにも要らない。
 // package.json の依存に入れるとブラウザの取得で CI が数分伸びるので、
@@ -188,6 +189,15 @@ async function seed() {
   await put('GigaClosetMore', { item_photos: photos, day_notes: notes, wishes });
 }
 
+/** きょうとあしたの記録を消して、着る服がまだ決まっていない日にする。記録があると、その日のおすすめは出ない。 */
+async function undress() {
+  const db = await new Promise((ok, ng) => { const r = indexedDB.open('GigaClosetDB'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+  const tx = db.transaction('wear_logs', 'readwrite');
+  for (const id of ['seedlog-0', 'seedlog-6']) tx.objectStore('wear_logs').delete(id);
+  await new Promise((ok, ng) => { tx.oncomplete = ok; tx.onerror = () => ng(tx.error); });
+  db.close();
+}
+
 // ---------------------------------------------------------------------------
 // 測る画面。[画面の題, 行き先]。行き先は、履歴に入れる形（src/nav.jsx の route）で書く。
 //
@@ -214,8 +224,15 @@ const SCREENS = [
   ['登録した服を確かめる', { view: 'check' }],
   ['まとめて入れる', { tab: 'stats', view: 'fill' }],
 ];
+// 着る服がまだ決まっていない日に、おすすめの出る画面。[画面の題, 行き先, 出ているはずのもの]
+// あとから出てくるものなので、出たことを確かめてから測る。出なければ「測れなかった」になる。
+const PICKS = [
+  ['デジタルワードローブ', { tab: 'closet' }, '[data-nav="pick-0"]'],
+  ['コーデ', { tab: 'coord' }, '[role="group"][aria-label^="案1"]'],
+];
 // 320×568 は設計の下限、375×667 はいちばん多い形、1366×768 は学校の Chromebook。
 const SIZES = [[1366, 768], [375, 667], [320, 568]];
+const FORECAST = /^https:\/\/api\.open-meteo\.com\//;
 
 /** 画面へ直接行く。いまの履歴に行き先を書いて、読みこみ直す。 */
 async function openScreen(page, title, route) {
@@ -233,6 +250,9 @@ async function openScreen(page, title, route) {
 async function walk(browser, [width, height], report) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  // 天気予報は、本物へは取りに行かない。
+  let blocked = false;
+  await ctx.route(FORECAST, (route) => (blocked ? route.abort() : route.fulfill(reply())));
   let loads = 0;
   // framenavigated は数えない。履歴の書きかえ（画面の行き来）でも起きるので、読みこみ直しと見分けられない。
   page.on('load', () => { loads++; });
@@ -240,9 +260,10 @@ async function walk(browser, [width, height], report) {
   page.on('console', (m) => {
     const t = m.text();
     if (/Content Security Policy|Refused to/i.test(t)) report.csp.push(t.slice(0, 300));
+    else if (blocked && FORECAST.test(m.location().url)) return;   // わざと止めている
     else if (m.type() === 'error') report.errors.push(t.slice(0, 300));
   });
-  page.on('requestfailed', (r) => report.failed.push(r.url().slice(0, 160) + ' :: ' + (r.failure()?.errorText || '')));
+  page.on('requestfailed', (r) => { if (!blocked || !FORECAST.test(r.url())) report.failed.push(r.url().slice(0, 160) + ' :: ' + (r.failure()?.errorText || '')); });
 
   await page.goto(URL_ARG, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -254,10 +275,12 @@ async function walk(browser, [width, height], report) {
   }) };
 
   const screens = [];
-  const measure = async (title, route, note) => {
+  // look … 画面を開いたあと、測る前にすること（窓を開く、出てくるものを待つ）
+  const measure = async (title, route, note, look) => {
     const name = `${title}${note ? `（${note}）` : ''} ${width}×${height}`;
     try {
       await openScreen(page, title, route);
+      await look?.();
       screens.push({ name, ...await measureScreen(page) });
     } catch (e) {
       screens.push({ name, skipped: String(e).slice(0, 160) });
@@ -267,6 +290,22 @@ async function walk(browser, [width, height], report) {
   await measure('デジタルワードローブ', { tab: 'closet' }, 'まだ何も無いとき');
   await page.evaluate(seed);
   for (const [title, route, note] of SCREENS) await measure(title, route, note);
+
+  await page.evaluate(undress);
+  const picks = async (note) => { for (const [title, route, has] of PICKS) await measure(title, route, note, () => page.locator(has).waitFor({ timeout: 8000 })); };
+  const remember = (name, value) => page.evaluate(([k, v]) => { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); }, [`giga_closet_${name}`, value]);
+  await picks('おすすめ・都市を選ぶ前');
+  await remember('place', PLACE);
+  await picks('おすすめ・天気予報つき');
+  await measure('設定', { tab: 'settings' }, '都市を選ぶ窓', async () => {
+    await page.locator('[data-nav="place"]').click();
+    await page.locator('[role="dialog"] option', { hasText: PLACE.name }).waitFor({ state: 'attached', timeout: 8000 });
+    await page.waitForTimeout(400);
+  });
+  // 学校や職場の回線では、知らない宛先が止められていることが多い。
+  blocked = true;
+  await remember('forecast', null);
+  await picks('おすすめ・予報を取れないとき');
   await ctx.close();
   return { pwa, screens };
 }

@@ -15,8 +15,10 @@ export const Sort = ({ value, onChange, low, className }) => (
   </div>
 );
 
-/** さがす欄と、しぼりこみの窓を開くボタン。onDown … 結果の一覧へ進む */
-export function SearchBox({ query, onChange, onFilter, onDown }) {
+const onTouchScreen = () => matchMedia('(pointer: coarse)').matches;
+
+/** さがす欄と、しぼりこみの窓を開くボタン。onDown … 結果の一覧へ進む / onTouch … 指で欄を押した。画面のキーボードが出て、下の半分がふさがる前に呼ぶ */
+export function SearchBox({ query, onChange, onFilter, onDown, onTouch }) {
   const box = useRef(null);
   const n = countFilters(query);
   const onKeyDown = (e) => {
@@ -24,14 +26,14 @@ export function SearchBox({ query, onChange, onFilter, onDown }) {
     if (e.nativeEvent.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
     // 画面に出るキーボードは、閉じないと結果が隠れる。
-    if (e.key === 'Enter' && matchMedia('(pointer: coarse)').matches) box.current.blur(); else onDown();
+    if (e.key === 'Enter' && onTouchScreen()) box.current.blur(); else onDown();
   };
   return (
     <>
       <div className="relative flex-1 min-w-[min(12rem,60%)]">
         <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none" aria-hidden="true" />
         <input ref={box} type="search" data-search enterKeyHint="search" aria-label="服をさがす" placeholder="名前・色・ブランド" value={query.text}
-          onChange={(e) => onChange({ text: e.target.value })} onKeyDown={onKeyDown}
+          onChange={(e) => onChange({ text: e.target.value })} onKeyDown={onKeyDown} onFocus={() => { if (onTouchScreen()) onTouch(); }}
           className={cx(inputClass, 'bg-white short:min-h-[44px] short:py-1.5 pl-9 pr-2 text-ellipsis [&::-webkit-search-cancel-button]:hidden', query.text && 'pr-12')} />
         {query.text && <IconButton label="さがす言葉を消す" icon={X} size={18} onClick={() => { onChange({ text: '' }); box.current.focus(); }} className="absolute right-0.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-900" />}
       </div>
@@ -107,7 +109,8 @@ export function Strip({ query, shown, onChange, wrap = false, className }) {
 export function Conditions({ list, onChange, onClear }) {
   if (!list.length) return null;
   // 外した札は消えるので、先にフォーカスを移しておく。となりが無ければ、しぼりこみのボタンへ。
-  const leave = (next) => (next || document.querySelector('[data-nav="filter"]')).focus({ preventScroll: true });
+  // 「選ぶ」の間は、そのボタンが無い。かわりに、いつもあるしぼりこみの帯へ移す（行き先が無いと、ここで止まって、条件を外せない）。
+  const leave = (next) => (next || document.querySelector('[data-nav="filter"], [role="toolbar"] [tabindex="0"]')).focus({ preventScroll: true });
   return (
     <div role="group" aria-label="しぼっている条件" className="flex flex-wrap items-center gap-2 py-1.5">
       {list.map(({ key, text, off }) => (

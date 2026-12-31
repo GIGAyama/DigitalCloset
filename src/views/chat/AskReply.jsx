@@ -7,6 +7,7 @@ import { useKept, useNav } from '../../nav.jsx';
 import { Outfit } from '../../ui/Outfit.jsx';
 import { OutfitCard } from '../../ui/OutfitCard.jsx';
 import { Button, Card, Name, Photo, cx } from '../../ui/index.jsx';
+import { Source } from '../../weather/Weather.jsx';
 
 /** AI の文。 */
 export const Bubble = ({ children, className = 'text-base' }) => <p className={cx('w-fit max-w-full px-4 py-3 rounded-2xl rounded-tl-md bg-white border border-gray-200 text-gray-900 leading-relaxed whitespace-pre-wrap break-words fc-outline', className)}>{children}</p>;
@@ -77,6 +78,7 @@ export function AskReply({ turn }) {
   return (
     <div className="space-y-3">
       {text && <Bubble>{text}</Bubble>}
+      {turn.reply.forecast && <p className="pl-1 text-xs text-gray-600"><span aria-hidden="true">天気予報：</span><Source /></p>}
       {groups.map((g, n) => {
         if (g.kind === 'outfit') return <Suggested key={n} itemIds={g.itemIds} reason={g.reason} title={outfits.length > 1 ? `${outfits.indexOf(g) + 1}つ目` : ''} />;
         // 日ごとの並びなど、いくつもあるときは、1 組ずつ横に並べる。
