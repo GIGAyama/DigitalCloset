@@ -252,7 +252,7 @@ test('書き出したものを、そのまま読みこめる', () => {
   const data = {
     items: [item('a')], wearLogs: [log('a', '2026-12-01')], coords: [tidyCoord({ id: 'c', itemIds: ['a', 'b'], rating: 4 })],
     notes: [tidyNote({ date: '2026-12-01', events: ['式典'] })], wishes: [tidyWish({ id: 'w', imageUrl: 'data:,' })], photos: [{ id: 'p', itemId: 'a', imageUrl: 'data:,', createdAt: 1 }],
-    categories: ['靴'], colors: ['赤'],
+    gone: [{ id: 'x', at: NOW }], categories: ['靴'], colors: ['赤'],
   };
   const file = makeBackup(data, new Date(NOW));
   assert.deepEqual([JSON.parse(file).app, JSON.parse(file).counts], ['digital-wardrobe', { items: 1, wearLogs: 1, coords: 1 }]);

@@ -43,7 +43,8 @@
     ],
     "htmlFiles": [
       "index.html",
-      "public/offline.html"
+      "public/offline.html",
+      "public/404.html"
     ],
     "imageDirs": [
       "public"

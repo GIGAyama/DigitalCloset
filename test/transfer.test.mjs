@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBackup, mergeBackup, readBackup } from '../src/lib/backup.js';
 import { tidyCoord, tidyItem } from '../src/lib/items.js';
-import { moveOption, putBack, storeOption, storedOption, strays, whyNot, withOption } from '../src/lib/options.js';
+import { moveOption, putBack, storeOption, storedOption, strays, whyNot, withOption, withOptions } from '../src/lib/options.js';
 import { addedSince, brief, joinBackups, planImport, tally } from '../src/lib/transfer.js';
 import { tidyWish } from '../src/lib/wishes.js';
 
@@ -124,6 +124,30 @@ test('いくつものファイルは、選んだ順番にかかわらず、新�
   }
 });
 
+test('いっしょに読んだファイルのうち、あとのファイルで消してあった服は、だまって戻さずに「前に消したもの」に数える', () => {
+  const mark = (id, at) => ({ id, at });
+  const spring = file({ items: [item('a'), item('x')], wearLogs: [log('l1', 'x', '2026-12-01'), log('l2', 'a', '2026-12-01')] }, NOW - 200 * DAY);
+  const winter = file({ items: [item('a')], wearLogs: [], gone: [mark('x', NOW - DAY), mark('l1', NOW - DAY), mark('l2', NOW - DAY)] }, NOW);
+  for (const list of [[spring, winter], [winter, spring]]) {
+    const all = joinBackups(list);
+    const p = plan(empty, all);
+    assert.deepEqual([p.added, p.gone], ['服1着', '服1着・着た記録2件']);
+    assert.equal(plan(empty, all, { revive: true }).added, '服2着・着た記録2件');
+  }
+  // 消したあとに「元に戻す」で戻したもの。あとのファイルに在れば、消したものではない。
+  const undone = joinBackups([file({ items: [item('a')], gone: [mark('x', NOW - 9 * DAY)] }, NOW - 8 * DAY), file({ items: [item('a'), item('x')], wearLogs: [log('l1', 'x', '2026-12-01')] }, NOW)]);
+  assert.deepEqual(undone.gone, []);
+  assert.equal(plan(empty, undone).added, '服2着・着た記録1件');
+  // 印だけのファイルは、読みこむものが無い。
+  assert.throws(() => file({ gone: [mark('x', NOW)] }), /入っていませんでした/);
+});
+
+test('いくつものファイルの候補は、あとのファイルの並びにそろえ、前のファイルにしか無いものは「その他」の上に入る', () => {
+  const colors = (list, at) => file({ items: [item('a')], colors: list }, at);
+  const all = joinBackups([colors(['黒', 'ピンク', '紺', 'その他'], NOW - DAY), colors(['紺', '黒', 'その他'], NOW), colors([], NOW - 2 * DAY)]);
+  assert.deepEqual(all.colors, ['紺', '黒', 'ピンク', 'その他']);
+});
+
 test('前の書き出しのあとに増えた数', () => {
   const data = { items: [item('a'), item('b', { createdAt: NOW })], wearLogs: [log('l1', 'a', '2026-12-01'), { ...log('l2', 'a', TODAY), createdAt: NOW }] };
   assert.deepEqual(addedSince('2026-12-30', data, TODAY), ['服1着', '着た記録1件']);
@@ -137,6 +161,7 @@ test('候補: 同じ名前は足せない・「その他」の上に入る・並
   assert.match(whyNot(['黒'], ''), /入れてください/);
   assert.deepEqual(withOption(['黒', 'その他'], '紺'), ['黒', '紺', 'その他']);
   assert.deepEqual(withOption(['その他', '黒'], '紺'), ['その他', '黒', '紺']);
+  assert.deepEqual(withOptions(['黒', 'その他'], ['紺', '黒', 'その他', '生成り']), ['黒', '紺', '生成り', 'その他']);
   assert.deepEqual(moveOption(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b']);
   assert.deepEqual(moveOption(['a', 'b', 'c'], 'a', -1), ['a', 'b', 'c']);
   assert.deepEqual(moveOption(['a', 'b', 'c'], 'a', 1), ['b', 'a', 'c']);

@@ -29,6 +29,9 @@ const OTHER = 'その他';
 /** 足した並び。「その他」がいちばん下にあるときは、その上に入れる。 */
 export const withOption = (list, name) => (list[list.length - 1] === OTHER ? [...list.slice(0, -1), name, OTHER] : [...list, name]);
 
+/** いくつも足した並び。もうある名前は、いまの場所のまま。 */
+export const withOptions = (list, names) => names.reduce((all, x) => (all.includes(x) ? all : withOption(all, x)), list);
+
 /** その名前を、step だけ動かした並び。端のものは、そのまま。 */
 export const moveOption = (list, name, step) => {
   const n = list.indexOf(name);

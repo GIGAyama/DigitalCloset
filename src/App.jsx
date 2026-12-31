@@ -148,7 +148,11 @@ function Shell() {
             )}
             {/* 利用規約・プライバシーへの行き先の置き場所。中身は giga-app-links.js が入れる。
                 見せるのは設定の画面だけでも、置き場所はいつも置いておく（あとから現れると入らない）。 */}
-            <p className={name === 'settings' ? 'text-center pb-6' : 'hidden'}><span data-giga-links data-theme="light" /></p>
+            <p className={name === 'settings' ? 'text-center pb-6' : 'hidden'}>
+              {/* せまい画面では、行き先が小さな絵だけになる（配布物の決まり）。何の絵かが分かるように、言葉を添える。 */}
+              <span aria-hidden="true" className="hidden max-[640px]:[&:has(+_:not(:empty))]:inline text-sm text-gray-600 mr-2">利用規約・プライバシー</span>
+              <span data-giga-links data-theme="light" />
+            </p>
           </main>
         </div>
       </div>

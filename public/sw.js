@@ -30,12 +30,22 @@ const CACHE_SHARE = CACHE_PREFIX + 'share';
 
 const PRECACHE_URLS = ['./', './index.html', './offline.html']; /* __PRECACHE_URLS__ */
 
+/** 1 本を控える。とぎれやすい回線のために、しくじったら 2 回まで読み直す。 */
+const keep = async (cache, u, again = 2) => {
+  try {
+    await cache.add(new Request(u, { cache: 'reload' }));
+  } catch (err) {
+    if (!again) throw err;
+    await keep(cache, u, again - 1);
+  }
+};
+
 self.addEventListener('install', (e) => e.waitUntil((async () => {
+  // 1 本でも読めなければ、この版は入れない。前の版がそのまま残り、次に開いたときに、また試す。
+  // 読めた分だけで入れてしまうと、切りかえで前の版の控えが消えたあと、圏外で画面が出なくなる。
+  // ⚠️ しくじっても CACHE_STATIC は消さない。このファイルだけを直した版では、いま使っている控えと同じ名前になる。
   const cache = await caches.open(CACHE_STATIC);
-  // 1本でも失敗すると addAll 全体が落ちるため、個別に入れる
-  await Promise.all(PRECACHE_URLS.map((u) =>
-    cache.add(new Request(u, { cache: 'reload' }))
-      .catch((err) => console.warn('[sw] precache skipped', u, err))));
+  await Promise.all(PRECACHE_URLS.map((u) => keep(cache, u)));
   // AI を使っている端末には、AI を動かすプログラム（250KB ほど）の新しい版も入れておく。
   // 入れておかないと、更新したあと圏外では AI が動かなくなる。50MB のほうは、替わったときだけ使うときに読む。
   const ai = await caches.open(CACHE_AI);

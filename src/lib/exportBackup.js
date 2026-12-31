@@ -16,8 +16,8 @@ export const markBackup = () => { try { localStorage.setItem(LAST, ymd()); } cat
  * asText … 「共有」で渡すとき。共有のメニューは .json を受けつけないので、文字のファイル（.txt）にする。
  */
 export const buildBackup = async ({ asText = false } = {}) => {
-  const [{ items, wearLogs, coords, notes, wishes }, photos] = await Promise.all([readAll(), readAllPhotos()]);
-  const text = makeBackup({ items, wearLogs, coords, notes, wishes, photos, categories: storedOption('categories') || [], colors: storedOption('colors') || [] });
+  const [{ items, wearLogs, coords, notes, wishes, gone }, photos] = await Promise.all([readAll(), readAllPhotos()]);
+  const text = makeBackup({ items, wearLogs, coords, notes, wishes, photos, gone, categories: storedOption('categories') || [], colors: storedOption('colors') || [] });
   return new File([text], `digital_wardrobe_backup_${ymd()}.${asText ? 'txt' : 'json'}`, { type: asText ? 'text/plain' : 'application/json' });
 };
 

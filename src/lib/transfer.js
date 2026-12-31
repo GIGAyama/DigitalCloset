@@ -4,7 +4,10 @@
 import { mergeBackup } from './backup.js';
 import { ymd } from './date.js';
 import { isEmptyNote } from './days.js';
+import { withOptions } from './options.js';
 
+/** 合わせるときに、入れられるものを全部入れる選び方。 */
+const EVERY = { preferFile: true, revive: true };
 const KEY = { items: 'id', wearLogs: 'id', coords: 'id', photos: 'id', notes: 'date', wishes: 'id' };
 
 /**
@@ -36,18 +39,21 @@ export const brief = (list) => `${list.slice(0, 2).join('・')}${list.length > 2
  * どちらが新しいか分からないときは、あとから書き出したファイルのほうにする（選んだ順番で結果が変わらないように）。
  */
 export const joinBackups = (files) => [...files].sort((a, b) => a.exportedAt - b.exportedAt).reduce((all, file) => {
-  const { put } = mergeBackup(all, file, { preferFile: true });
+  const { put } = mergeBackup(all, file, EVERY);
   const next = { ...all };
   for (const [name, key] of Object.entries(KEY)) next[name] = [...new Map([...all[name], ...put[name]].map((x) => [x[key], x])).values()];
-  const both = (k) => [...new Set([...all[k], ...file[k]])];
-  return { ...next, categories: both('categories'), colors: both('colors'), skipped: all.skipped + file.skipped, exportedAt: Math.max(all.exportedAt, file.exportedAt) };
+  // 前のファイルに在って、あとのファイルで消してあるものは、「前に消したもの」に数える。だまって入れると、消した服が戻る。
+  // 逆に、あとのファイルにまた在るものは、もう消したものではない。
+  const back = new Set(Object.keys(KEY).flatMap((k) => file[k].map((x) => x.id)));
+  const gone = [...new Map([...all.gone.filter((g) => !back.has(g.id)), ...file.gone].map((g) => [g.id, g])).values()];
+  // 候補の並びは、あとのファイルのものにする。
+  const both = (k) => (file[k].length ? withOptions(file[k], all[k]) : all[k]);
+  return { ...next, gone, categories: both('categories'), colors: both('colors'), skipped: all.skipped + file.skipped, exportedAt: Math.max(all.exportedAt, file.exportedAt) };
 }, { items: [], wearLogs: [], coords: [], photos: [], notes: [], wishes: [], gone: [], categories: [], colors: [], skipped: 0, exportedAt: 0 });
 
 const idsOf = (data) => Object.fromEntries(Object.entries(KEY).map(([k, key]) => [k, new Set(data[k].map((x) => x[key]))]));
 /** 種類ごとに、test(種類, ID, そのもの) に合うものだけを残す。 */
 const only = (data, test) => Object.fromEntries(Object.entries(KEY).map(([k, key]) => [k, data[k].filter((x) => test(k, x[key], x))]));
-const EVERY = { preferFile: true, revive: true };
-
 /**
  * ファイル（file）を読みこむと、いまの内容（now）の何が変わるか。
  * 返り値は、選び方（mergeBackup に渡すもの）を受けとって、次のものを返す関数。文は、どれも tally() の形。
@@ -58,7 +64,7 @@ const EVERY = { preferFile: true, revive: true };
 export const planImport = (now, file) => {
   // 写真まで比べるので重い。いまと同じものをここで外しておき、選び直すたびに比べて待たせることのないようにする。
   const most = mergeBackup(now, file, EVERY).put;
-  const left = { ...most, wearLogs: file.wearLogs, photos: file.photos };
+  const left = { ...most, gone: file.gone, wearLogs: file.wearLogs, photos: file.photos };
   const pick = (choice) => mergeBackup(now, left, choice).put;
   const least = pick();
   const text = (data) => tally(data, now.today);

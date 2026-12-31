@@ -27,6 +27,12 @@ export function onUpdateAvailable(handler) {
 
 function applyUpdate(worker) {
   userAskedUpdate = true;
+  // ほかの窓で先に更新していると、切りかえはもう済んでいる。合図（controllerchange）は来ないので、ここで読みこみ直す。
+  if (worker.state !== 'installed') {
+    reloading = true;
+    location.reload();
+    return;
+  }
   worker.postMessage({ type: 'SKIP_WAITING' });
 }
 

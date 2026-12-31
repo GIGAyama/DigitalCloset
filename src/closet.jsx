@@ -10,7 +10,7 @@ import { COORDS, GONE, ITEMS, LOGS, NOTES, PHOTOS, WISHES, explainError, readAll
 import { ymd } from './lib/date.js';
 import { isEmptyNote, tidyNote } from './lib/days.js';
 import { EMPTY_QUERY, isDay, tidyCoord, tidyItem, tidyLog, wearStats } from './lib/items.js';
-import { storeOption, storedOption } from './lib/options.js';
+import { storeOption, storedOption, withOptions } from './lib/options.js';
 import { askLater, tidyWish } from './lib/wishes.js';
 import { useToast } from './ui/toast.jsx';
 
@@ -275,14 +275,18 @@ export function ClosetProvider({ children }) {
     };
 
     /**
-     * 書き出したファイルの中身を入れる。put は、mergeBackup() が選んだもの。
+     * 書き出したファイルの中身を入れる。put は、mergeBackup() が選んだもの。もう 1 つは、読んだファイル。
      * できたら、読みこむ前に戻す関数を返す。
      */
-    const importAll = async (put, { categories = [], colors = [] } = {}) => {
+    const importAll = async (put, { categories, colors, gone }) => {
       const stores = [[ITEMS, put.items], [LOGS, put.wearLogs], [COORDS, put.coords], [NOTES, put.notes], [WISHES, put.wishes], [PHOTOS, put.photos]];
       const ids = new Set(stores.flatMap(([, list]) => list.map((x) => x.id)));
       const marks = now.current.gone.filter((g) => ids.has(g.id)).map((g) => g.id);
-      const undo = await commit([...stores.flatMap(([store, list]) => list.map((x) => [store, 'put', x])), ...dropMarks(marks)], (d) => d);
+      // 書き出した端末で消したものの印も、引きつぐ。もっと古いファイルをあとから読んだときに、だまって戻ってこないように。
+      const { items, wearLogs, coords, wishes } = now.current;
+      const here = new Set([...items, ...wearLogs, ...coords, ...wishes, ...now.current.gone].map((x) => x.id));
+      const theirs = gone.filter((g) => !ids.has(g.id) && !here.has(g.id));
+      const undo = await commit([...stores.flatMap(([store, list]) => list.map((x) => [store, 'put', x])), ...dropMarks(marks), ...addMarks(theirs)], (d) => d);
       if (!undo) return false;
       // この端末で候補を 1 度も変えていなければ、ファイルの並びをそのまま使う。はじめの候補の後ろに足すと、
       // 新しい端末へ移したときに、並べかえた順番が変わり、消した候補も戻ってしまう。
@@ -290,14 +294,14 @@ export function ClosetProvider({ children }) {
         .map(([kind, list]) => ({ kind, list, was: opts.current[kind], first: !storedOption(kind) }));
       for (const { kind, list, was, first } of lists) {
         const used = (name) => now.current.items.some((i) => i[OPTIONS[kind].field] === name);
-        storeOption(kind, [...new Set(first ? [...list, ...was.filter(used)] : [...was, ...list])]);
+        storeOption(kind, first ? withOptions(list, was.filter(used)) : withOptions(was, list));
       }
       await reload();
       // 元に戻すのは、ファイルから入った候補だけ。読みこんだあとに自分で足したものは残す。
       return async () => {
         for (const { kind, list, was, first } of lists) {
           const mine = opts.current[kind].filter((x) => !was.includes(x) && !list.includes(x));
-          storeOption(kind, !first ? opts.current[kind].filter((x) => was.includes(x) || !list.includes(x)) : mine.length ? [...was, ...mine] : null);
+          storeOption(kind, !first ? opts.current[kind].filter((x) => was.includes(x) || !list.includes(x)) : mine.length ? withOptions(was, mine) : null);
         }
         return undo();
       };

@@ -1,7 +1,8 @@
 /**
  * 書き出しと読み込みのファイルの形と、いまの内容との合わせ方。
  *
- *   { app, version, exportedAt, items, wearLogs, coords, notes, wishes, photos, categories, colors }
+ *   { app, version, exportedAt, items, wearLogs, coords, notes, wishes, photos, gone, categories, colors }
+ *   gone … 消したものの印 { id, at }
  *
  * 前の版の { items, wearLogs, coords } と、服だけを並べた [ … ] も読める。
  */
@@ -46,7 +47,8 @@ export const readBackup = (source) => {
     photos: good(src.photos, (p) => isId(p.id) && isId(p.itemId) && isPhoto(p.imageUrl), (p) => ({ id: p.id, itemId: p.itemId, imageUrl: p.imageUrl, createdAt: Number(p.createdAt) || 0 })),
   };
   if (!Object.values(data).some((v) => v.length)) throw new Error('このファイルには、服の記録が入っていませんでした');
-  return { ...data, categories: words(src.categories), colors: words(src.colors), skipped, exportedAt: Date.parse(src.exportedAt) || 0 };
+  const gone = good(src.gone, (g) => isId(g.id), (g) => ({ id: g.id, at: Number(g.at) || 0 }));
+  return { ...data, gone, categories: words(src.categories), colors: words(src.colors), skipped, exportedAt: Date.parse(src.exportedAt) || 0 };
 };
 
 // --- 合わせる ---------------------------------------------------------------
@@ -65,7 +67,8 @@ const flat = (x) => JSON.stringify(Object.keys(x).filter((k) => k !== 'updatedAt
  * （add 新しく入る / update 新しい内容に直す / keep いまのまま / unsure どちらが新しいか分からない / gone 前に消した）。
  */
 export const mergeBackup = (now, file, { preferFile = false, revive = false } = {}) => {
-  const gone = new Set(now.gone.map((g) => g.id));
+  // この端末で消したものと、ファイルを書き出した端末で消したもの。
+  const gone = new Set([...now.gone, ...file.gone].map((g) => g.id));
   const put = {};
   const count = {};
   const sort = (name, pick) => {
