@@ -5,7 +5,7 @@ import { ago, ymd } from '../../lib/date.js';
 import { alikeIn, daysLeft, readAnswer } from '../../lib/deciding.js';
 import { yen } from '../../lib/items.js';
 import { useKept } from '../../nav.jsx';
-import { Button, Card, IconButton, Photo, cx } from '../../ui/index.jsx';
+import { Button, Card, IconButton, NameTitle, Photo, cx } from '../../ui/index.jsx';
 import { useTwice } from '../../ui/press.js';
 import { Points, Verdict } from './Advice.jsx';
 import { Similar } from './Similar.jsx';
@@ -81,7 +81,7 @@ export function WishCard({ wish, due = false, open = due, onToggle, onDecide, on
       <div ref={top} className="flow-root">
         {wish.imageUrl ? <button type="button" aria-label={`${wish.name}の写真を大きく見る`} onClick={() => onView({ src: wish.imageUrl, alt: wish.name })} className="float-left mr-4 mb-1 rounded-2xl">{photo}</button> : <span className="float-left mr-4 mb-1">{photo}</span>}
         <IconButton label={`直す${about}`} icon={Pencil} size={18} onClick={onEdit} className="float-right -mt-2.5 max-[279px]:mt-0 -mr-2 text-gray-700 hover:bg-gray-100" />
-        <h3 className={cx('max-[279px]:clear-left font-bold text-gray-900 leading-snug break-words', due && 'text-lg')}>{wish.name}</h3>
+        <NameTitle text={wish.name} className={cx('max-[279px]:clear-left font-bold text-gray-900 leading-snug', due && 'text-lg')} />
         {wish.brand && <p className="text-xs text-gray-700">{wish.brand}</p>}
         {wish.price !== null && <p className="text-base font-bold text-gray-900">{yen(wish.price)}</p>}
         <p className="text-xs text-gray-700 mt-1 leading-relaxed">

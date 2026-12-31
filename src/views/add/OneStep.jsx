@@ -89,8 +89,9 @@ export function OneStep({ item, input, busy, resumed, onReset, onRepick, onSplit
       )}
       <Steady scroller={scroller}>
         <div className="grid gap-4 short:grid-cols-[2fr_3fr] md:grid-cols-[13rem_1fr] lg:grid-cols-[2fr_3fr] md:gap-6 items-start">
-          {/* 写真が多いと画面より高くなる。はみ出したぶんは、この列だけを送って見られるようにする。 */}
-          <div className="min-w-0 short:sticky short:top-4 md:sticky md:top-6 short:max-h-[calc(100dvh-9rem)] md:max-h-[calc(100dvh-11rem)] short:overflow-y-auto md:overflow-y-auto short:p-1.5 short:-m-1.5 md:p-1.5 md:-m-1.5">
+          {/* 写真が多いと画面より高くなる。はみ出したぶんは、この列だけを送って見られるようにする。
+              18px は、上の余白 24px から、外へ広げた 6px を引いたもの。24px のままだと、右の欄より 6px 下がる。 */}
+          <div className="min-w-0 short:sticky short:top-4 md:sticky md:top-[18px] short:max-h-[calc(100dvh-9rem)] md:max-h-[calc(100dvh-11rem)] short:overflow-y-auto md:overflow-y-auto short:p-1.5 short:-m-1.5 md:p-1.5 md:-m-1.5">
             <h2 data-step tabIndex={-1} className="sr-only">写真と服の情報</h2>
             <PhotoPanel item={item} input={input} onRepick={onRepick} onSplit={onSplit} />
           </div>

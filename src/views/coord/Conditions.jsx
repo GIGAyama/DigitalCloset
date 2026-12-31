@@ -63,7 +63,7 @@ export function Conditions({ cond, onChange, onAsk, busy }) {
         <MainItem id={cond.base} onChange={(base) => onChange({ base })} />
         <div className={WRAP}><Situation value={cond.situation} onChange={(situation) => onChange({ situation })} /></div>
         <div>
-          <Field label="ことばで伝える"><textarea rows={2} value={cond.text} onChange={(e) => onChange({ text: e.target.value })} aria-describedby={hint} placeholder="例：赤い服を使いたい、スカートはなし、最高気温8度" className={inputClass} /></Field>
+          <Field label="ことばで伝える"><textarea rows={2} value={cond.text} onChange={(e) => onChange({ text: e.target.value })} aria-describedby={hint} placeholder="例: 赤い服を使いたい、スカートはなし、最高気温8度" className={inputClass} /></Field>
           <p id={hint} className="text-xs text-gray-700 mt-1.5 ml-1 leading-relaxed">{got.length ? <>伝わったこと：<b>{got.join('・')}</b></> : '色・服の種類・場面・気温が伝わります。使わない服は「〜はなし」と書きます。'}</p>
         </div>
       </div>

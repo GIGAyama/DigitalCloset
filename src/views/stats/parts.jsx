@@ -73,7 +73,7 @@ export function ItemRow({ item, nav, rank, value, note, bar }) {
         {rank && <span className="min-w-[1.25rem] text-center text-sm font-bold text-gray-600"><span className="sr-only">第</span>{rank}<span className="sr-only">位</span></span>}
         <Photo src={item.imageUrl} className="shrink-0 w-12 h-12 rounded-xl border border-gray-200" />
         <span className="flex-1 min-w-[6rem]">
-          <span className="text-sm font-bold text-gray-900 leading-snug break-words line-clamp-3">{item.name}</span>
+          <Name text={item.name} className="text-sm font-bold text-gray-900 leading-snug line-clamp-3" />
           {bar && <span className="block mt-1.5">{bar}</span>}
           {note && <span className="block text-xs text-gray-600 mt-1 leading-snug">{note}</span>}
         </span>

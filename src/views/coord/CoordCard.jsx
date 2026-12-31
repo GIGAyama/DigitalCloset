@@ -3,7 +3,7 @@ import { Check, Pencil, Shirt, Sparkles, Trash2 } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { coordName, wearable } from '../../lib/coords.js';
 import { useNav } from '../../nav.jsx';
-import { Button, Card, Stars } from '../../ui/index.jsx';
+import { Button, Card, NameTitle, Stars } from '../../ui/index.jsx';
 import { shield } from '../../ui/press.js';
 import { useToast } from '../../ui/toast.jsx';
 import { useActions } from '../../ui/useActions.js';
@@ -42,7 +42,7 @@ export function CoordCard({ coord }) {
 
   return (
     <Card as="article" className="h-full flex flex-col">
-      <h3 className="font-bold text-gray-900 leading-snug break-words">{name}</h3>
+      <NameTitle text={name} className="font-bold text-gray-900 leading-snug" />
       <Stars value={coord.rating} label={`「${name}」の評価`} onChange={(rating) => saveCoord({ id: coord.id, rating })} />
       {coord.itemIds.some((id) => byId.has(id)) ? <Clothes ids={coord.itemIds} className="mt-1" /> : <p className="text-sm text-gray-700">この組み合わせの服は、もう残っていません。</p>}
       {coord.memo && <p className="text-sm text-gray-800 mt-3 leading-relaxed whitespace-pre-wrap break-words line-clamp-3">{coord.memo}</p>}

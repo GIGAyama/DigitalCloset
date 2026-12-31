@@ -8,7 +8,7 @@ import { MessageCircle, Scale, Shirt } from 'lucide-react';
  */
 export const MODES = {
   ask: {
-    name: '相談する', tab: ['相談', 'する'], icon: MessageCircle, title: ['手持ちの服のことを聞く'], run: '聞く', hint: '例：雨の日の服は？',
+    name: '相談する', tab: ['相談', 'する'], icon: MessageCircle, title: ['手持ちの服のことを聞く'], run: '聞く', hint: '例: 雨の日の服は？',
     text: 'コーデ・着た記録・手入れのことに、登録した服から答えます。服の写真を付けると、それに合う手持ちを選びます。',
   },
   stopper: {
@@ -16,7 +16,7 @@ export const MODES = {
     text: '商品の写真か、商品ページの画面写真を1枚使います。似ている服・合わせられる服・1回あたりの見込みが分かります。',
   },
   reverse: {
-    name: '写真をまねする', tab: ['写真を', ['まね', 'する']], icon: Shirt, title: ['写真のコーデを、', '手持ちでまねする'], run: '手持ちの服で組む', hint: '例：黒は使わない',
+    name: '写真をまねする', tab: ['写真を', ['まね', 'する']], icon: Shirt, title: ['写真のコーデを、', '手持ちでまねする'], run: '手持ちの服で組む', hint: '例: 黒は使わない',
     text: '雑誌やSNSで見つけたコーデの写真を1枚使います。1人が上から下まで写っている写真だと、よく合います。',
   },
 };

@@ -1,5 +1,5 @@
 /**
- * 買うかどうか考え中のもの。「買わないストッパー」の答えから入れる。
+ * 買うかどうか考え中のもの。AI相談室の「買うか迷う」の答えから入れるか、自分で足す。
  *
  *   { id, imageUrl, name, brand, price, note, answer, state, createdAt, askAt, closedAt, updatedAt }
  *   state … 'thinking' 考え中 / 'bought' 買った / 'skipped' 見送った

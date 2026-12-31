@@ -42,6 +42,8 @@ export const phrases = (name, line = 8) => {
   }
   return lines <= 2 ? parts : null;
 };
+/** カタカナの長い言葉を、終わりの 2 文字と、その前に分ける。途中で折り返すしかないときに、1 文字だけを次の行へ残さないため。 */
+export const ending = (word) => word.match(/^(.*[ァ-ヶー]{3})([ァ-ヶー]{2})$/)?.slice(1) || [word];
 
 // --- しぼりこみ -------------------------------------------------------------
 const KEYS = ['category', 'color', 'season', 'place', 'year', 'brand'];

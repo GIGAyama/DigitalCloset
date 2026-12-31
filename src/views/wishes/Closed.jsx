@@ -2,7 +2,7 @@ import React from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { jpDate, ymd } from '../../lib/date.js';
 import { yen } from '../../lib/items.js';
-import { Button, Card, IconButton, Photo, cx } from '../../ui/index.jsx';
+import { Button, Card, IconButton, NameTitle, Photo, cx } from '../../ui/index.jsx';
 import { useTwice } from '../../ui/press.js';
 
 const STATE = { bought: '買った', skipped: '見送った' };
@@ -25,7 +25,7 @@ export function Closed({ list, open, onToggle, onBack, onRemove }) {
               <Photo src={w.imageUrl} className="shrink-0 w-14 h-14 rounded-xl border border-gray-200" />
               <div className="flex-1 basis-32 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div className="flex-1 min-w-[min(12rem,100%)]">
-                  <h3 className="text-sm font-bold text-gray-900 leading-snug break-words">{w.name}</h3>
+                  <NameTitle text={w.name} className="text-sm font-bold text-gray-900 leading-snug" />
                   <p className="text-xs text-gray-700 mt-0.5">{[STATE[w.state], w.closedAt > 0 && jpDate(ymd(new Date(w.closedAt))), w.price !== null && yen(w.price)].filter(Boolean).join('・')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">

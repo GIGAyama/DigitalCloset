@@ -5,7 +5,7 @@ import { ymd } from '../lib/date.js';
 import { byGoneYear, goneTotals } from '../lib/detail.js';
 import { yen } from '../lib/items.js';
 import { useNav } from '../nav.jsx';
-import { Button, Card, Empty, Heading, Page, Photo } from '../ui/index.jsx';
+import { Button, Card, Empty, Heading, Name, Page, Photo } from '../ui/index.jsx';
 import { Stat, Stats } from './detail/Facts.jsx';
 import { useAct } from './detail/useAct.js';
 import { useRestore } from './detail/useRestore.js';
@@ -20,7 +20,7 @@ function Tile({ item, onRestore }) {
       <button type="button" data-nav={`gone-${item.id}`} onClick={() => go({ view: 'detail', id: item.id })} className="focus-inset flex-1 flex flex-col text-left hover:bg-gray-50 transition">
         <Photo src={item.imageUrl} className="aspect-square w-full" />
         <span className="block w-full px-3 pt-2.5 pb-1">
-          <span className="block text-sm font-bold text-gray-900 leading-snug [overflow-wrap:anywhere]">{item.name}</span>
+          <Name text={item.name} className="block text-sm font-bold text-gray-900 leading-snug" />
           <span className="block mt-1 text-xs text-gray-600">{monthDay(item.disposedAt)}{item.disposedHow && `・${item.disposedHow}`}</span>
         </span>
       </button>

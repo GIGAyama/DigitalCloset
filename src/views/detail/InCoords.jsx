@@ -2,7 +2,7 @@ import React from 'react';
 import { ChevronRight, Layers, Plus, Sparkles } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { useKept, useNav } from '../../nav.jsx';
-import { Button, Card, Heading, Stars } from '../../ui/index.jsx';
+import { Button, Card, Heading, Name, Stars } from '../../ui/index.jsx';
 import { Outfit } from '../../ui/Outfit.jsx';
 import { useAct } from './useAct.js';
 
@@ -32,7 +32,7 @@ export function InCoords({ item }) {
                 <span className="flex items-start gap-2 mb-2">
                   <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="flex-auto min-w-0">
-                      <span className="text-sm font-bold text-gray-900 leading-snug line-clamp-2">{c.name || mates(c)}</span>
+                      <Name text={c.name || mates(c)} className="text-sm font-bold text-gray-900 leading-snug line-clamp-2" />
                       {lacks(c) && <span className="block mt-0.5 text-xs text-gray-600">手放した服が入っています</span>}
                     </span>
                     {c.rating > 0 && <Stars value={c.rating} />}

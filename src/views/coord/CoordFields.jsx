@@ -16,12 +16,12 @@ export function CoordFields({ value, onChange, opened }) {
         <span>名前・評価・メモ</span><ChevronDown size={18} className={cx('shrink-0 transition', open && 'rotate-180')} aria-hidden="true" />
       </button>
       <div id={id} className={cx('space-y-3 pt-3 lg:pt-0 lg:block', !open && 'hidden')}>
-        <Field label="名前"><input value={value.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="例：懇談会の日" className={inputClass} /></Field>
+        <Field label="名前"><input value={value.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="例: 懇談会の日" className={inputClass} /></Field>
         <div>
           <p className="text-xs font-bold text-gray-700 ml-1" aria-hidden="true">評価</p>
           <Stars value={value.rating} onChange={(rating) => onChange({ rating })} />
         </div>
-        <Field label="メモ"><textarea rows={2} value={value.memo} onChange={(e) => onChange({ memo: e.target.value })} placeholder="例：黒い靴下を忘れない" className={inputClass} /></Field>
+        <Field label="メモ"><textarea rows={2} value={value.memo} onChange={(e) => onChange({ memo: e.target.value })} placeholder="例: 黒い靴下を忘れない" className={inputClass} /></Field>
       </div>
     </div>
   );

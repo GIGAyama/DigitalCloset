@@ -4,7 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
-import { phrases } from '../lib/shelf.js';
+import { ending, phrases } from '../lib/shelf.js';
 import { useBackToClose, useNav } from '../nav.jsx';
 import { forget } from './inbox.js';
 
@@ -177,10 +177,22 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
   );
 }
 
-/** 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。 */
+/**
+ * 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。
+ * 1 行に入らない長い言葉も、終わりの 2 文字は離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
+ * ⚠️ 押すものの中で使う。字を細かく分けるので、見出しや文に使うと、スマホの読み上げが途中でとぎれることがある（見出しは NameTitle）。
+ */
 export const Name = ({ text, className }) => (
-  <span className={cx('words', className)}>{phrases(text, Infinity).map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>)}</span>
+  <span className={cx('words', className)}>
+    {phrases(text, Infinity).map((p, n) => {
+      const [head, tail] = ending(p);
+      return <React.Fragment key={n}>{n > 0 && <wbr />}{head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
+    })}
+  </span>
 );
+
+/** 見出しにする名前。細かく分けた字がひと続きに読まれるよう、見出しそのものにも名前を付けておく。 */
+export const NameTitle = ({ as: Tag = 'h3', text, ...rest }) => <Tag aria-label={text} {...rest}><Name text={text} /></Tag>;
 
 /** 選べる服の 1 マス。selected なら印を付ける。色だけに頼らず、印の形でも分かるようにする。 */
 export function ItemTile({ item, selected = false, note, disabled, onClick, className, tabIndex }) {
