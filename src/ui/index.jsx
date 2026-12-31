@@ -4,7 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
-import { ending, pieces } from '../lib/shelf.js';
+import { clusters, ending, pieces } from '../lib/shelf.js';
 import { useBackToClose, useNav } from '../nav.jsx';
 import { forget } from './inbox.js';
 
@@ -181,11 +181,12 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
 /**
  * 分けた名前（parts）を、切れ目でだけ折り返すようにして並べる。
  * 1 行に入らない長い言葉も、終わりのひとまとまりは離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
- * ひらがなや漢字が長く続く所は、どこで切れてもよいことにする（words-long）。行の頭に来てはいけない字は、ブラウザが避ける。
+ * もっと長く続く所は、どこで切れてもよいことにする（words-long）。
  */
 export const cutAt = (parts) => parts.map((p, n) => {
   const [head, tail] = ending(p);
-  return <React.Fragment key={n}>{n > 0 && <wbr />}{head.length > 8 ? <span className="words-long">{head}</span> : head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
+  const long = head.length > 8 && clusters(head).map((s, k) => (k % 2 ? <span key={k} className="whitespace-nowrap">{s}</span> : s));
+  return <React.Fragment key={n}>{n > 0 && <wbr />}{long ? <span className="words-long">{long}</span> : head}{tail && <span className="whitespace-nowrap">{tail}</span>}</React.Fragment>;
 });
 /**
  * 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。

@@ -52,6 +52,11 @@ export const pieces = (name) => phrases(name, Infinity).flatMap((p) => (p.length
  * 英語の長い言葉は、終わりの 3 文字を離さない（「Mountaineer／ing」）。
  */
 export const ending = (word) => (word.match(/^(.*[ァ-ヶー]{2})((?![ァィゥェォッャュョヮーン])[ァ-ヶー]{2,4})$/) || word.match(/^(.*[A-Za-z]{5})([A-Za-z]{3} *)$/))?.slice(1) || [word];
+/**
+ * もっと長い言葉は、どこで切れてもよいが、行のはじめに来てはいけない字（ー・小さい字・ン）だけは、前の字から離さない。
+ * ブラウザにまかせると、Safari では「クリスマスツリ／ー」と離れる。[そのまま, ひとまとまり, そのまま, …] と、かわりばんこに返す。
+ */
+export const clusters = (word) => word.split(/([^ァィゥェォッャュョヮーン][ァィゥェォッャュョヮーン]+)/);
 
 // --- しぼりこみ -------------------------------------------------------------
 const KEYS = ['category', 'color', 'season', 'place', 'year', 'brand'];

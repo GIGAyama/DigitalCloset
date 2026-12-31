@@ -5,7 +5,7 @@ process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, EMPTY_QUERY, NONE, filterItems, tidyItem, wearStats } from '../src/lib/items.js';
-import { choiceText, choicesOf, cleared, conditions, ending, looksLost, moveTo, phrases, pieces, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
+import { choiceText, choicesOf, cleared, clusters, conditions, ending, looksLost, moveTo, phrases, pieces, shouldBackUp, stayCount, tileNote, valuesBefore, wornOn, yearToStart, yearsIn } from '../src/lib/shelf.js';
 
 const DAY = 86400000;
 const TODAY = '2026-12-31';
@@ -68,6 +68,13 @@ test('途中で折り返す長い言葉は、終わりのひとまとまりを�
   assert.deepEqual([ending('Mountaineering '), ending('JACKET'), ending('GORE-TEX ')], [['Mountaineer', 'ing '], ['JACKET'], ['GORE-TEX ']], '英語は、長い言葉だけ');
   assert.deepEqual(ending('手放した服：スウェットパンツ'), ['手放した服：スウェット', 'パンツ']);
   for (const word of ['スウェット', 'シャツ', 'ストライプの', '長袖', 'Tシャツ', "Levi's 501", '']) assert.deepEqual(ending(word), [word], '短い言葉と、カタカナで終わらない言葉は、そのまま');
+});
+
+test('長い言葉のどこで切れても、「ー」や小さい字が行のはじめに来ない', () => {
+  assert.deepEqual(clusters('クリスマスツリーモ'), ['クリスマスツ', 'リー', 'モ']);
+  assert.deepEqual(clusters('ミリタリーチェスター'), ['ミリタ', 'リー', '', 'チェ', 'ス', 'ター', '']);
+  assert.deepEqual(clusters('中学校卒業記念'), ['中学校卒業記念']);
+  for (const word of ['ウォッシャブルジャージー', 'ーッン', 'White', '']) assert.equal(clusters(word).join(''), word, '文字が消えたり増えたりしない');
 });
 
 test('しぼっている条件を言葉にし、1 つずつ外せる', () => {
