@@ -3,6 +3,9 @@
  */
 import { NO_NAME, tidyItem, toPrice, toYear } from './items.js';
 
+/** 同じ値か。数で入っている値段と、欄に打った文字も比べられる。 */
+export const sameValue = (a, b) => String(a ?? '') === String(b ?? '');
+
 // --- 編集 -------------------------------------------------------------------
 /** 入力欄で直せる項目と、画面での呼び名。 */
 export const LABELS = {

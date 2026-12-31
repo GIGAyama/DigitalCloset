@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
-import { LABELS, OPENING } from '../../lib/itemEdit.js';
+import { LABELS, OPENING, sameValue } from '../../lib/itemEdit.js';
 import { fillBlank } from '../../lib/items.js';
 import { useNav } from '../../nav.jsx';
 import { AiStatus, useAi } from '../../ui/ai.jsx';
@@ -11,7 +11,6 @@ import { Button, Photo, cx } from '../../ui/index.jsx';
 const NOTHING = '新しく分かったことはありませんでした';
 // 画面の欄と同じ順に並べる。
 const names = (keys) => Object.keys(LABELS).filter((k) => keys.includes(k)).map((k) => LABELS[k]).join('・');
-const same = (a, b) => String(a ?? '') === String(b ?? '');
 /** いま文字を打っている欄。無ければ undefined。 */
 const typingIn = () => { const el = document.activeElement; return el?.matches('input, textarea, select') ? el : undefined; };
 const show = (el) => { el.tabIndex = -1; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); };
@@ -58,7 +57,7 @@ export function ReadAgain({ form, shots, opening, box, onLook, onCut }) {
     const answer = await ai.run((m) => { most = m.MAX_AI_IMAGES; return m.analyzeImages(list.map((p) => p.imageUrl), list.map((p) => p.source || p.full), categories, colors); }, { photo: true });
     if (!answer) return;
     const { next, hints: other } = fillBlank(now.current, answer.data);
-    const filled = Object.keys(answer.data).filter((k) => !same(next[k], now.current[k]));
+    const filled = Object.keys(answer.data).filter((k) => !sameValue(next[k], now.current[k]));
     const before = Object.fromEntries(filled.map((k) => [k, now.current[k]]));
     const el = typingIn();
     held.current = el && { el, top: el.getBoundingClientRect().top };
@@ -91,7 +90,7 @@ export function ReadAgain({ form, shots, opening, box, onLook, onCut }) {
   const stop = () => { ai.stop(); close('読むのをやめました'); };
   const undo = () => {
     // AI が入れたあとに自分で直した欄は、そのまま残す。
-    const mine = (k) => !same(form.value[k], result.put[k]) && !same(form.value[k], form.guess?.made[k]);
+    const mine = (k) => !sameValue(form.value[k], result.put[k]) && !sameValue(form.value[k], form.guess?.made[k]);
     form.reset({ ...form.value, ...Object.fromEntries(put.filter((k) => !mine(k)).map((k) => [k, result.before[k]])) });
     setResult(null);
     close('AIが入れた所を、元に戻しました');

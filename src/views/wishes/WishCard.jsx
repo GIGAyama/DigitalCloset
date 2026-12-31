@@ -11,6 +11,9 @@ import { Points, Verdict } from './Advice.jsx';
 import { Similar } from './Similar.jsx';
 import { dayOf } from './useDecide.js';
 
+// ひとことが、これより長いときだけ途中まで見せる。短く切る指定を付けた文は、浮かせた写真の下へ回りこめない。
+const LONG = 120;
+
 /**
  * 決めるときの手がかり。入れたときの AI の答えと、似ている手持ちを、いまどれだけ着ているか。
  * わけまで全部出すと、答えるボタンが画面の外へ出るので、「くわしく」の中に入れておく。
@@ -79,11 +82,12 @@ export function WishCard({ wish, due = false, open = due, onToggle, onDecide, on
         {wish.imageUrl ? <button type="button" aria-label={`${wish.name}の写真を大きく見る`} onClick={() => onView({ src: wish.imageUrl, alt: wish.name })} className="float-left mr-4 mb-1 rounded-2xl">{photo}</button> : <span className="float-left mr-4 mb-1">{photo}</span>}
         <IconButton label={`直す${about}`} icon={Pencil} size={18} onClick={onEdit} className="float-right -mt-2.5 max-[279px]:mt-0 -mr-2 text-gray-700 hover:bg-gray-100" />
         <h3 className={cx('max-[279px]:clear-left font-bold text-gray-900 leading-snug break-words', due && 'text-lg')}>{wish.name}</h3>
+        {wish.brand && <p className="text-xs text-gray-700">{wish.brand}</p>}
         {wish.price !== null && <p className="text-base font-bold text-gray-900">{yen(wish.price)}</p>}
         <p className="text-xs text-gray-700 mt-1 leading-relaxed">
           {due ? `${ago(ymd(new Date(wish.createdAt)), today)}に入れました` : <><strong className="inline-block mr-2 font-bold text-gray-900">{left > 0 ? `あと${left}日` : 'きょう聞きます'}</strong>{left > 0 && <span className="inline-block">{dayOf(wish.askAt)}に聞きます</span>}</>}
         </p>
-        {wish.note && <p className="text-sm text-gray-900 mt-1 leading-relaxed break-words whitespace-pre-wrap line-clamp-5"><span className="text-xs text-gray-700">ひとこと：</span>{wish.note}</p>}
+        {wish.note && <p className={cx('text-sm text-gray-900 mt-1 leading-relaxed break-words whitespace-pre-wrap', wish.note.length > LONG && 'line-clamp-5')}><span className="text-xs text-gray-700">ひとこと：</span>{wish.note}</p>}
       </div>
       {!due && (
         <button type="button" aria-expanded={open} aria-controls={panel} aria-label={`いま決める${about}`} onClick={() => !twice() && onToggle()} className="w-full min-h-[44px] mt-3 px-2 py-2 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold bg-white text-gray-700 border border-gray-200 shadow-sm hover:bg-gray-50 transition active:scale-[0.98]">

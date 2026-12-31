@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
 import { CalendarPlus, History, Shirt } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
-import { sameSet, wearable } from '../../lib/coords.js';
+import { wearable } from '../../lib/coords.js';
 import { ago, jpDate } from '../../lib/date.js';
 import { feelText, lastYear } from '../../lib/days.js';
+import { sameSet } from '../../lib/items.js';
 import { Button, Card, Heading } from '../../ui/index.jsx';
 import { useActions } from '../../ui/useActions.js';
 import { Away } from './Away.jsx';

@@ -264,6 +264,28 @@ test('気温に合わせる（25度から羽織りなし、寒い日はコート
   assert.equal(readRequest('', new Date(2026, 8, 20)).season, '秋');
 });
 
+test('冬や寒い日にジャケットを選んだら、手持ちのコートを上に重ねる。同じ組かどうかには、コートを数えない', () => {
+  const all = ['春', '夏', '秋', '冬'];
+  const suit = [item('a', '白いシャツ', 'トップス', 'ホワイト', all), item('b', '黒のスラックス', 'ボトムス', 'ブラック', all), item('j', '紺のテーラードジャケット', 'アウター', 'ネイビー', all)];
+  const coat = item('c', 'グレーのコート', 'アウター', 'グレー', ['秋', '冬']);
+  const red = item('r', '赤いコート', 'アウター', 'レッド', ['冬']);
+  const list = (request, items, more = {}) => suggest({ request, items, base: { id: 'j' }, now: WINTER, today: WINTER_DAY, ...more });
+  const [o, ...rest] = list('仕事', [...suit, coat]);
+  assert.deepEqual([o.itemIds.join(), rest.length], ['a,b,j,c', 0]);
+  assert.match(o.reason, /上に「グレーのコート」を重ねます/);
+  assert.equal(list('仕事', [...suit, red, coat])[0].itemIds.at(-1), 'c', '色の合うほうにする');
+  assert.equal(list('卒業式', [...suit, red])[0].itemIds.join(), 'a,b,j', '式典に、目立つ色のコートは重ねない');
+  assert.equal(list('コートなしで仕事', [...suit, coat])[0].itemIds.join(), 'a,b,j');
+  for (const [text, now] of [['仕事', new Date(2026, 4, 10)], ['28度の日', WINTER]]) assert.ok(!list(text, [...suit, coat], { now })[0].itemIds.includes('c'), text);
+  const [short] = list('仕事', [...suit, item('d', '黒のダウンジャケット', 'アウター', 'ブラック', ['冬'])]);
+  assert.deepEqual([short.itemIds.join(), /寒ければ、上にコートを/.test(short.reason)], ['a,b,j', true], '短いダウンは、すそからジャケットが出る');
+  // コートがちがっても、手元に無くても、もう見せた組・「合わない」・★1 の組は、もう 1 度は出さない。
+  const other = item('e', '黒のコート', 'アウター', 'ブラック', ['冬']);
+  for (const more of [{ seen: [o.itemIds] }, { coords: [{ itemIds: o.itemIds, hidden: true }] }, { coords: [{ itemIds: o.itemIds, rating: 1 }] }]) {
+    for (const items of [[...suit, coat, other], [...suit, { ...coat, place: '洗濯中' }, other]]) assert.deepEqual(list('仕事', items, more).map((x) => x.itemIds), [], JSON.stringify(more));
+  }
+});
+
 test('式典には黒い上着と黒い靴、動く日には動きやすい服。礼服は、ふだんはすすめない', () => {
   const [first, ...rest] = picked('卒業式に着る服は？', new Date(2026, 2, 16));
   assert.ok(first.includes('n2') && first.includes('s1'), first.join());

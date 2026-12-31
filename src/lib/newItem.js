@@ -8,10 +8,8 @@
  *   use   … 'crop'・'image'・'own' のどれを使うか。'' は、おまかせ
  *   keep  … 登録したあとも残すか
  */
-import { NO_NAME, autoName, presetYear } from './items.js';
+import { NO_NAME, autoName, isBlank, presetYear } from './items.js';
 import { tidyWish } from './wishes.js';
-
-const blank = (v) => v === null || v === undefined || String(v).trim() === '' || v === NO_NAME;
 
 export const newPhoto = ({ image, source = image }) => ({ id: crypto.randomUUID(), image, source, kind: '', crop: null, own: null, use: '', keep: true });
 
@@ -50,7 +48,7 @@ export const blankItem = () => ({ name: '', category: '', color: '', seasons: []
 export const fromWish = (wish) => ({ ...blankItem(), name: wish.name === tidyWish({}).name ? '' : wish.name, brand: wish.brand || '', price: wish.price ?? '', memo: wish.note });
 
 /** 何も書いていないか。はじめから入れてある購入年は、数えない。 */
-export const isUntouched = (value) => Object.entries(blankItem()).every(([k, v]) => k === 'purchaseYear' || blank(value[k]) || String(value[k]) === String(v));
+export const isUntouched = (value) => Object.entries(blankItem()).every(([k, v]) => k === 'purchaseYear' || isBlank(value[k]) || String(value[k]) === String(v));
 
 const LONG = 20;   // これより長い名前を出すと、小さなスマホでは、知らせが画面をおおってしまう
 /** 知らせに出す名前。空なら、色とカテゴリから付く名前。それも無ければ空文字。 */
@@ -60,7 +58,7 @@ export const nameOf = (value) => {
 };
 
 /** AI の答えを待たなくても、何の服か分かるところまで書いてあるか。 */
-export const isEnough = (value) => ['name', 'category', 'color'].every((k) => !blank(value[k]));
+export const isEnough = (value) => ['name', 'category', 'color'].every((k) => !isBlank(value[k]));
 
 /**
  * AI が入れたまま、自分では直していない欄を空に戻す。made は、AI が入れた値の控え。
@@ -68,7 +66,7 @@ export const isEnough = (value) => ['name', 'category', 'color'].every((k) => !b
  */
 export const withoutMade = (value, made, keys = Object.keys(made)) => {
   const next = { ...value };
-  for (const k of keys) if (!blank(made[k]) && String(value[k]) === String(made[k])) next[k] = Array.isArray(value[k]) ? [] : '';
+  for (const k of keys) if (!isBlank(made[k]) && String(value[k]) === String(made[k])) next[k] = Array.isArray(value[k]) ? [] : '';
   return next;
 };
 /**
@@ -76,9 +74,9 @@ export const withoutMade = (value, made, keys = Object.keys(made)) => {
  * 写真を足して読みなおすと、はじめより正しい答え（商品名など）が来る。自分で直した欄だけを残し、あとは入れかえる。
  */
 export const makeRoom = (value, made, data) => {
-  const keys = Object.keys(data).filter((k) => !blank(data[k]));
+  const keys = Object.keys(data).filter((k) => !isBlank(data[k]));
   const next = withoutMade(value, made, keys);
-  return { value: next, made: { ...made, ...Object.fromEntries(keys.filter((k) => blank(next[k])).map((k) => [k, data[k]])) } };
+  return { value: next, made: { ...made, ...Object.fromEntries(keys.filter((k) => isBlank(next[k])).map((k) => [k, data[k]])) } };
 };
 
 // --- 画面を開いたときのはじめの形 -------------------------------------------------

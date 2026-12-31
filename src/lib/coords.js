@@ -6,9 +6,6 @@ import { SLOTS, TYPES } from '../ai/catalog.js';
 import { likedPairs, profile, readAs, readRequest, scoreOutfit } from '../ai/style.js';
 import { fold, isAtHand } from './items.js';
 
-/** 同じ組み合わせか。並びの順は問わない。 */
-export const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
-
 /** コーデの題。名前が無ければ、はじめの 2 着の名前から作る。 */
 export const coordName = ({ name, itemIds }, byId) => name.trim()
   || itemIds.map((id) => byId.get(id)?.name).filter(Boolean).slice(0, 2).join('と') || '名前のないコーデ';

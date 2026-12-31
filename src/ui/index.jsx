@@ -92,9 +92,9 @@ export const Empty = ({ icon: Icon, title, text, children }) => (
 export const inputClass = 'w-full min-h-[48px] px-3.5 py-2.5 bg-gray-50 rounded-xl border border-gray-300 text-base text-gray-900 focus:bg-white';
 
 /** 名前つきの入力欄。label で包むので、名前を押しても入力できる。error は、直してほしいことを欄の下に赤で出す。 */
-export const Field = ({ label, required, hint, error, children, className }) => (
+export const Field = ({ label, hint, error, children, className }) => (
   <label className={cx('block', className)}>
-    <span className="block text-xs font-bold text-gray-700 ml-1 mb-1">{label}{required && <span className="text-red-700 ml-1">（必須）</span>}</span>
+    <span className="block text-xs font-bold text-gray-700 ml-1 mb-1">{label}</span>
     {children}
     {hint && <span className="block text-xs text-gray-600 mt-1 ml-1 leading-relaxed">{hint}</span>}
     {error && <span role="alert" className="block text-xs font-bold text-red-700 mt-1 ml-1 leading-relaxed">{error}</span>}
@@ -158,7 +158,7 @@ export function Stars({ value, onChange, label = '評価' }) {
 
 // --- 写真 -------------------------------------------------------------------
 /**
- * 服の写真。読みこむ前から場所を取っておき、開けないときは印を出す（以前は回り続けた）。
+ * 服の写真。読みこむ前から場所を取っておき、開けないときは印を出す。
  * alt は、そばに名前が書いてあるときは空にする。
  */
 export function Photo({ src, alt = '', className, fit = 'cover', width = 400, height = 400 }) {
@@ -204,7 +204,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([type="file"]):not(
  *    下までスクロールしたときに、窓が見えない所に出る。うしろのボタンが押せてしまう。
  * history={false} は、端末の「戻る」をきっかけに出す窓のときだけ使う。
  */
-export function Dialog({ open, onClose, title, children, wide = false, sheet = false, footer, history = true, first, describedBy }) {
+export function Dialog({ open, onClose, title, children, sheet = false, footer, history = true, first, describedBy }) {
   const panel = useRef(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -261,7 +261,7 @@ export function Dialog({ open, onClose, title, children, wide = false, sheet = f
           {footer && <div className="action-bar shrink-0 px-4 sm:px-5 border-t border-gray-200">{footer}</div>}
         </div>
       ) : (
-        <div {...box} className={cx('bg-white rounded-3xl w-full max-h-full overflow-y-auto overscroll-contain p-6 shadow-2xl animate-in zoom-in-95 fc-outline', wide ? 'max-w-2xl' : 'max-w-sm')}>
+        <div {...box} className={cx('bg-white rounded-3xl w-full max-h-full overflow-y-auto overscroll-contain p-6 shadow-2xl animate-in zoom-in-95 fc-outline max-w-sm')}>
           <h2 id={titleId} className="text-lg font-bold text-gray-900 mb-2">{title}</h2>
           {children}
         </div>
@@ -295,7 +295,7 @@ export function Confirm({ open, title, message, children, confirmText = 'OK', ca
  * 入力の途中で画面を離れようとしたときに、1 度だけ聞く。画面のどこかに置いておく。
  * when … まだ保存していない入力があるか
  */
-export function LeaveGuard({ when, title = '入力をやめて戻りますか？', message = '入力した内容は、まだ保存されていません。', confirmText = 'やめて戻る', cancelText = '入力を続ける' }) {
+export function LeaveGuard({ when, title = '入力をやめて戻りますか？', message = '入力した内容は、まだ保存されていません。', cancelText = '入力を続ける' }) {
   const { addLayer, back } = useNav();
   const [leave, setLeave] = useState(null);   // 「やめる」を選んだときにすること
   const [round, setRound] = useState(0);
@@ -308,7 +308,7 @@ export function LeaveGuard({ when, title = '入力をやめて戻りますか？
     return () => window.removeEventListener('beforeunload', stop);
   }, [when]);
   return (
-    <Confirm open={Boolean(leave)} history={false} danger title={title} message={message} confirmText={confirmText} cancelText={cancelText}
+    <Confirm open={Boolean(leave)} history={false} danger title={title} message={message} confirmText="やめて戻る" cancelText={cancelText}
       onConfirm={() => { const go = leave; setLeave(null); go(); }}
       onCancel={() => { forget(); setLeave(null); setRound((n) => n + 1); }} />
   );

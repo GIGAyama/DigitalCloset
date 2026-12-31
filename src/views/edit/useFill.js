@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCloset } from '../../closet.jsx';
-import { lacks, toValue } from '../../lib/itemEdit.js';
+import { lacks, sameValue, toValue } from '../../lib/itemEdit.js';
 import { formErrors } from '../../lib/items.js';
 import { useKept } from '../../nav.jsx';
 import { onLeave, useDraft } from '../../ui/useDraft.js';
 
 export const KINDS = ['price', 'purchaseYear', 'size'];
 const errorOf = (kind, text, item) => formErrors({ [kind]: text, createdAt: item.createdAt })[kind];
-const isSame = (a, b) => String(a ?? '') === String(b ?? '');
 
 /**
  * まとめて入れる画面の、並べる服と、打ちかけの文字。欄を出るたびに 1 つずつ保存する。
@@ -46,7 +45,7 @@ export const useFill = () => {
     const save = async (k, id, text) => {
       const item = now.current.byId.get(id);
       const value = toValue(k, text, item);
-      const ok = isSame(value, item[k]) || await patchItem(id, { [k]: value });
+      const ok = sameValue(value, item[k]) || await patchItem(id, { [k]: value });
       settle(k, id, text, ok ? undefined : { text, error: 'まだ保存できていません' });
     };
     /** 打った文字が読めるか。読めなければ、欄の下にわけを出す。 */
@@ -83,7 +82,7 @@ export const useFill = () => {
     const patches = new Map();
     for (const { kind: k, id, text, item } of typed()) {
       const value = toValue(k, text, item);
-      if (!errorOf(k, text, item) && !isSame(value, item[k])) patches.set(id, { ...patches.get(id), id, [k]: value });
+      if (!errorOf(k, text, item) && !sameValue(value, item[k])) patches.set(id, { ...patches.get(id), id, [k]: value });
     }
     return !patches.size || Boolean(await patchItems([...patches.values()]));
   }, [typed, patchItems]);

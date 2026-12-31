@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { useCloset } from '../../closet.jsx';
-import { sameSet } from '../../lib/coords.js';
-import { isAtHand } from '../../lib/items.js';
+import { isAtHand, sameSet } from '../../lib/items.js';
 import { useKept } from '../../nav.jsx';
 import { useAi } from '../../ui/ai.jsx';
 import { NO_SITUATION, requestText } from '../../ui/Situation.jsx';

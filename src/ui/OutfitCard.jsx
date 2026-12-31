@@ -2,14 +2,13 @@ import React, { useState } from 'react';
 import { Bookmark, CalendarPlus, Check, Shirt, ThumbsDown } from 'lucide-react';
 import { useCloset } from '../closet.jsx';
 import { ago } from '../lib/date.js';
+import { sameSet } from '../lib/items.js';
 import { useNav } from '../nav.jsx';
 import { Button, Card, cx } from './index.jsx';
 import { Outfit } from './Outfit.jsx';
 import { shield } from './press.js';
 import { useToast } from './toast.jsx';
 import { useActions } from './useActions.js';
-
-const same = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 
 /**
  * AI が選んだコーデ 1 組。きょうのおすすめ・AI スタイリスト・相談の答えで、同じ形にする。
@@ -24,7 +23,7 @@ export function OutfitCard({ itemIds, reason, title, date, onDislike, children, 
   const { wear } = useActions();
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
-  const saved = coords.find((c) => !c.hidden && same(c.itemIds, itemIds));
+  const saved = coords.find((c) => !c.hidden && sameSet(c.itemIds, itemIds));
   const day = date || today;
   const when = ago(day, today);
   const worn = itemIds.every((id) => wearLogs.some((l) => l.date === day && l.itemId === id));

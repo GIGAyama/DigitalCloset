@@ -4,7 +4,7 @@
 import { slotInText } from '../ai/catalog.js';
 import { daysBetween, fromYmd, shiftDays, weekStart, ymd } from './date.js';
 import { lastTime, lastYear } from './days.js';
-import { isAtHand, seasonNow, wearCount } from './items.js';
+import { isAtHand, sameSet, seasonNow, wearCount } from './items.js';
 
 const two = (n) => String(n).padStart(2, '0');
 
@@ -70,8 +70,6 @@ export const isMain = (item) => rankOf(item) < ORDER.indexOf('shoes');
  * 月の表には先頭の 1 枚だけが出るので、その日の印象を決める服を前にする。
  */
 export const dressed = (ids, byId) => (ids || []).map((id) => byId.get(id)).filter(Boolean).sort((a, b) => rankOf(a) - rankOf(b) || b.createdAt - a.createdAt);
-
-export const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 
 /**
  * 行事ごとの、前のいちばん近い同じ行事の日。[{ date, events, itemIds }]。新しい順。

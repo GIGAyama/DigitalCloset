@@ -258,8 +258,8 @@ test('書き出したものを、そのまま読みこめる', () => {
   assert.deepEqual([JSON.parse(file).app, JSON.parse(file).counts], ['digital-wardrobe', { items: 1, wearLogs: 1, coords: 1 }]);
   const back = readBackup(file);
   assert.deepEqual(back, { ...data, skipped: 0, exportedAt: NOW });
-  const { put, count } = mergeBackup(EMPTY, back);
-  assert.deepEqual([put.items.length, put.wearLogs.length, put.notes.length, put.wishes.length, put.photos.length, count.items.add], [1, 1, 1, 1, 1, 1]);
+  const { put } = mergeBackup(EMPTY, back);
+  assert.deepEqual([put.items.length, put.wearLogs.length, put.notes.length, put.wishes.length, put.photos.length], [1, 1, 1, 1, 1]);
   assert.equal(put.coords.length, 0, '服が 1 着しか無いコーデは入れない');
   const again = mergeBackup({ ...EMPTY, ...data, coords: [] }, { ...back, coords: [] });
   assert.ok(Object.values(again.put).every((l) => l.length === 0), '同じ内容を読みこんでも、何も変わらない');
@@ -296,11 +296,10 @@ test('古い控えを読みこんでも、あとから直したことや消し�
     notes: [tidyNote({ date: '2026-12-01', memo: '新しい', updatedAt: 2 })],
     gone: ['removed', 'c2', 'undone'].map((id) => ({ id, at: NOW })),
   };
-  const { put, count } = mergeBackup(now, file);
+  const { put } = mergeBackup(now, file);
   assert.deepEqual(names(put.items), ['スマホで直した']);
-  assert.deepEqual(count.items, { add: 0, update: 1, keep: 3, unsure: 1, gone: 1 });
   assert.deepEqual(put.wearLogs.map((l) => l.date), ['2026-12-01'], '消した記録と、もうある日の記録は足さない');
-  assert.deepEqual([put.coords.length, put.notes.length, count.coords.gone], [0, 0, 1]);
+  assert.deepEqual([put.coords.length, put.notes.length], [0, 0]);
   assert.deepEqual(names(mergeBackup(now, file, { preferFile: true }).put.items), ['スマホで直した', 'ファイル']);
   const all = mergeBackup(now, file, { revive: true }).put;
   assert.deepEqual([names(all.items), all.wearLogs.length, all.coords.map((c) => c.id)], [['服removed', 'スマホで直した'], 3, ['c2']]);

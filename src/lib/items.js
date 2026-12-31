@@ -79,17 +79,19 @@ export const formErrors = (value) => {
 export const NO_NAME = '名称未設定';
 export const autoName = ({ color, category } = {}) => [color, category].filter((v) => text(v).trim() && v !== 'その他').join('の') || NO_NAME;
 
+/** 何も書いていない欄か。 */
+export const isBlank = (v) => v === null || v === undefined || String(v).trim() === '' || v === NO_NAME;
+
 /**
  * AI の答え（data）を、空の欄だけに入れる。自分で書いたものは変えず、ちがう答えは hints で返す。
  * だまって書きかえると、書いた人が気づけない。
  */
 export const fillBlank = (form, data) => {
-  const blank = (v) => v === null || v === undefined || String(v).trim() === '' || v === NO_NAME;
   const next = { ...form };
   const hints = {};
   for (const [k, v] of Object.entries(data)) {
-    if (blank(v)) continue;
-    if (blank(form[k])) next[k] = v; else if (String(form[k]) !== String(v)) hints[k] = v;
+    if (isBlank(v)) continue;
+    if (isBlank(form[k])) next[k] = v; else if (String(form[k]) !== String(v)) hints[k] = v;
   }
   return { next, hints };
 };
@@ -179,6 +181,9 @@ const WARM_UP = 30;
  */
 export const isIdle = (item, wears, today = ymd()) => daysUnworn(item, wears, today) >= IDLE_DAYS
   && (!item.seasons.length || [0, 1 - WARM_UP].every((n) => item.seasons.includes(seasonNow(fromYmd(shiftDays(today, n))))));
+
+/** 同じ服の組み合わせか。服の ID の並びで比べ、順は問わない。 */
+export const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** おすすめや AI の提案に使ってよい服か。 */
 export const isAtHand = (item) => !item.disposedAt && !item.place;

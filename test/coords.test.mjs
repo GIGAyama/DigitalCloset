@@ -4,8 +4,8 @@
 process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COORD_STARS, COORD_VIEW, arrangeCoords, byFit, coordName, daysTogether, fromTop, heard, sameSet, sceneOf, unmet, wearable, whyNone } from '../src/lib/coords.js';
-import { tidyCoord, tidyItem, wearStats } from '../src/lib/items.js';
+import { COORD_STARS, COORD_VIEW, arrangeCoords, byFit, coordName, daysTogether, fromTop, heard, sceneOf, unmet, wearable, whyNone } from '../src/lib/coords.js';
+import { sameSet, tidyCoord, tidyItem, wearStats } from '../src/lib/items.js';
 
 const WINTER = new Date(2026, 0, 15);
 const TODAY = '2026-01-15';

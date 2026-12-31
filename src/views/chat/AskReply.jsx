@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { Undo2 } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
+import { sameSet } from '../../lib/items.js';
 import { splitReply } from '../../lib/talk.js';
 import { useKept, useNav } from '../../nav.jsx';
 import { Outfit } from '../../ui/Outfit.jsx';
@@ -39,15 +40,13 @@ function Items({ group, nav }) {
   );
 }
 
-const same = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
-
 /** コーデ 1 組。「合わない」にしたものは、その場で引っこめる。印はほかの画面では見えないので、知らせが消えたあとも、ここから元に戻せるようにする。 */
 export function Suggested({ itemIds, reason, title }) {
   const { byId, coords, removeCoord } = useCloset();
   const box = useRef(null);
   // 押したボタンは消えるので、囲みにフォーカスを残す。
   const stay = () => box.current?.focus({ preventScroll: true });
-  const off = coords.find((c) => c.hidden && same(c.itemIds, itemIds));
+  const off = coords.find((c) => c.hidden && sameSet(c.itemIds, itemIds));
   // 答えのあとで手放した服があると、「きょう着る」は選べない。
   if (!itemIds.every((id) => byId.get(id) && !byId.get(id).disposedAt)) {
     return (

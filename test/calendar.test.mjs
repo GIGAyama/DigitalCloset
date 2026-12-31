@@ -4,7 +4,7 @@
 process.env.TZ = 'Asia/Tokyo';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byWeek, coordOrder, dayByKey, dayIn, dressed, isMain, jpMonth, lastTimes, monthDays, monthSummary, pickOrder, quickSets, sameSet, shiftMonth, weekName } from '../src/lib/calendar.js';
+import { byWeek, coordOrder, dayByKey, dayIn, dressed, isMain, jpMonth, lastTimes, monthDays, monthSummary, pickOrder, quickSets, shiftMonth, weekName } from '../src/lib/calendar.js';
 import { tidyNote, wornByDay } from '../src/lib/days.js';
 import { tidyCoord, tidyItem, wearStats } from '../src/lib/items.js';
 
@@ -60,7 +60,6 @@ test('その日の服は、上に着るものから並べ、消した服は飛�
   assert.deepEqual(dressed([...list.map((i) => i.id), 'gone'], mapOf(list)).map((i) => i.id), ['one', 'up2', 'up', 'coat', 'low', 'shoes', 'bag', '?']);
   assert.deepEqual(dressed(undefined, mapOf(list)), []);
   assert.deepEqual(list.filter(isMain).map((i) => i.id), ['low', 'up', 'coat', 'one', 'up2']);
-  assert.ok(sameSet(['a', 'b'], ['b', 'a']) && !sameSet(['a'], ['a', 'b']) && !sameSet(['a', 'c'], ['a', 'b']));
 });
 
 test('前の同じ行事は、同じ日なら 1 つにまとめ、先の予定は数えない', () => {

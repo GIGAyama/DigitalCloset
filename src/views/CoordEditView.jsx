@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Layers, Shirt, Sparkles, Trash2 } from 'lucide-react';
 import { useCloset } from '../closet.jsx';
-import { byFit, coordName, sameSet, wearable } from '../lib/coords.js';
+import { byFit, coordName, wearable } from '../lib/coords.js';
+import { sameSet } from '../lib/items.js';
 import { useNav } from '../nav.jsx';
 import { Button, Empty, LeaveGuard, Page } from '../ui/index.jsx';
 import { ItemPicker } from '../ui/ItemPicker.jsx';
@@ -138,7 +139,7 @@ export default function CoordEditView({ id, items }) {
               {id && (
                 <div>
                   {/* 服を入れかえると文の長さが変わる。せまい画面で下の一覧が動かないよう、2 行ぶんの高さをとっておく。 */}
-                  <div className="min-h-10 lg:min-h-0 short:min-h-0">{ids.length > 1 && <WornLine ids={ids} />}</div>
+                  <div className="min-h-10 lg:min-h-0 short:min-h-0">{ids.length > 1 && wearable(ids, byId).length !== 1 && <WornLine ids={ids} />}</div>
                   <div className="flex flex-wrap gap-2 mt-3">
                     {wearable(ids, byId).length > 0 && <Button kind="tint" icon={Shirt} onClick={() => wear(wearable(ids, byId))}>きょう着る</Button>}
                     <Button icon={Trash2} onClick={remove}>コーデを消す</Button>

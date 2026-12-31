@@ -63,19 +63,15 @@ const flat = (x) => JSON.stringify(Object.keys(x).filter((k) => k !== 'updatedAt
  *   preferFile … どちらが新しいか分からないときに、ファイルの内容にする
  *   revive     … 前に消したものも、もう一度入れる
  *
- * 返り値の put は、書きこむもの。count は、種類ごとの数
- * （add 新しく入る / update 新しい内容に直す / keep いまのまま / unsure どちらが新しいか分からない / gone 前に消した）。
+ * 返り値の put は、書きこむもの。1 つずつ、add 新しく入る / update 新しい内容に直す / keep いまのまま /
+ * unsure どちらが新しいか分からない / gone 前に消した のどれかに分けて、入れるかどうかを決める。
  */
 export const mergeBackup = (now, file, { preferFile = false, revive = false } = {}) => {
   // この端末で消したものと、ファイルを書き出した端末で消したもの。
   const gone = new Set([...now.gone, ...file.gone].map((g) => g.id));
+  const goes = { add: true, update: true, keep: false, unsure: preferFile, gone: revive };
   const put = {};
-  const count = {};
-  const sort = (name, pick) => {
-    const c = { add: 0, update: 0, keep: 0, unsure: 0, gone: 0 };
-    put[name] = file[name].filter((x) => { const kind = pick(x); c[kind] += 1; return kind === 'add' || kind === 'update' || (kind === 'unsure' && preferFile) || (kind === 'gone' && revive); });
-    count[name] = c;
-  };
+  const sort = (name, pick) => { put[name] = file[name].filter((x) => goes[pick(x)]); };
   const compare = (name, key = 'id') => {
     const mine = new Map(now[name].map((x) => [x[key], x]));
     return (x) => {
@@ -111,7 +107,7 @@ export const mergeBackup = (now, file, { preferFile = false, revive = false } = 
   sort('photos', (p) => (have.has(p.id) ? 'keep' : belongs(p)));
   put.coords = put.coords.map((c) => ({ ...c, itemIds: c.itemIds.filter((id) => known.has(id)) })).filter((c) => c.itemIds.length >= 2);
   put.notes = put.notes.filter((n) => !isEmptyNote(n) || now.notes.some((x) => x.date === n.date));
-  return { put, count };
+  return { put };
 };
 
 /** 1 着 1 行の表。表計算ソフトで開ける。写真は入らない。 */

@@ -237,6 +237,13 @@ export const scoreOutfit = (parts, req, liked = new Set()) => {
     - Math.max(0, gap - 1.1) * 0.5 - Math.max(0, patterned - 1) * 0.7 - Math.max(0, loud - 2) * 0.5 + Math.min(love, 2) * 0.25 + asked * 0.8 - off * 0.7;
 };
 
+/** ジャケットの上に重ねるコートか。寒いときに足すもので、同じ組み合わせかどうかには関わらない。短いダウンは、すそからジャケットが出るので選ばない。 */
+const isOver = (p, parts) => (p.type === 'coat' || (p.type === 'down' && /コート|ロング/.test(p.name))) && parts.some((x) => x.type === 'tailored');
+/** コーデの中心になる服。靴や小物と、上に重ねるコートをのぞく。 */
+const mainOf = (parts) => parts.filter((p) => ['tops', 'bottoms', 'dress', 'outer'].includes(p.slot) && !isOver(p, parts));
+/** 中心になる服の ID。同じ組み合わせかどうかを比べるのに使う。 */
+export const core = (parts) => mainOf(parts).map((p) => p.id).sort().join();
+
 /** ★4 以上のコーデで、いっしょに使われている 2 着の組。 */
 export const likedPairs = (coords = []) => new Set(coords.filter((c) => c.rating >= 4)
   .flatMap((c) => pairsOf(c.itemIds).map((p) => p.sort().join())));
@@ -244,10 +251,10 @@ export const likedPairs = (coords = []) => new Set(coords.filter((c) => c.rating
 /**
  * ★1〜2 を付けたコーデの、中心の服の ID。同じ組み合わせは、もうすすめない。
  * 中心の服がそろっていない組は、数えない。1 着が洗濯中か、手放しただけで、残りの服の組み合わせまで出なくなってしまう。
- *   byId … いま使える服 / slotOf … 服の ID → 種類の大きな分け方。使えない服の分も答えられるものを渡す
+ *   byId … いま使える服 / of … 服の ID → 服（profile の形）。使えない服の分も答えられるものを渡す
  */
-export const dislikedSets = (coords = [], byId, slotOf = (id) => byId.get(id)?.slot) => coords.filter((c) => c.rating === 1 || c.rating === 2)
-  .map((c) => c.itemIds.filter((id) => ['tops', 'bottoms', 'dress', 'outer'].includes(slotOf(id))))
+export const dislikedSets = (coords = [], byId, of = (id) => byId.get(id)) => coords.filter((c) => c.rating === 1 || c.rating === 2)
+  .map((c) => mainOf(c.itemIds.map(of).filter(Boolean)).map((p) => p.id))
   .filter((ids) => ids.length >= 2 && ids.every((id) => byId.has(id)));
 
 const LONG_DAYS = 30;
@@ -271,9 +278,6 @@ export const turnsOf = (closet, items, wears, req, today = ymd()) => {
   }
   return { tired, idle };
 };
-
-/** コーデの中心になる服（靴や小物をのぞく）の ID。同じ組み合わせかどうかを比べるのに使う。 */
-export const core = (parts) => parts.filter((p) => ['tops', 'bottoms', 'dress', 'outer'].includes(p.slot)).map((p) => p.id).sort().join();
 
 /**
  * 点の高い順に、互いに違うコーデを返す。base を渡すと、必ずその服を含める。
@@ -335,7 +339,17 @@ export const buildOutfits = (closet, { base = null, req: asked = readRequest(), 
     const key = core(best.parts);
     for (let i = all.length - 1; i >= 0; i--) if (core(all[i].parts) === key) all.splice(i, 1);
   }
-  return out.map((o) => ({ ...o, parts: withWished(o.parts, closet, req) }));
+  return out.map((o) => ({ ...o, parts: withWished(withCoat(o.parts, closet, req), closet, req) }));
+};
+
+/** 冬や寒い日の行き帰りに、ジャケットだけでは寒い。手持ちにコートがあれば、いちばん合う 1 着を上に重ねる。式典では、目立つ色のものは選ばない。 */
+const withCoat = (parts, closet, req) => {
+  const at = parts.findIndex((p) => p.type === 'tailored') + 1;
+  if (!at || req.warm || !(req.cold || req.season === '冬')) return parts;
+  // いちばん広く見える 1 着なので、迷ったら、何にでも合う落ち着いた色にする。
+  const fit = (p) => single(p, req) + mean(mainOf(parts).map((x) => colorFit(p.color, x.color))) + (isNeutral(p.color) ? 0.2 : 0);
+  const [best] = closet.filter((p) => isOver(p, parts) && !isOff(p, req) && !avoided(p, req) && (req.occasion !== 'ceremony' || isQuiet(p))).sort((a, b) => fit(b) - fit(a));
+  return best ? [...parts.slice(0, at), best, ...parts.slice(at)] : parts;
 };
 
 /**
@@ -361,7 +375,8 @@ const offNote = (list, req) => `${list.map(q).join('と')}は${req.season}向き
  * base … 自分で選んだ主役の服の ID。その服が季節に合わないことは、案ごとにくり返さない（suggest が 1 回だけ伝える）。
  */
 export const explain = (parts, req, liked = new Set(), idle = new Map(), base = null) => {
-  const main = parts.filter((p) => ['tops', 'bottoms', 'dress', 'outer', 'shoes'].includes(p.slot) && p.color);
+  const coat = parts.find((p) => isOver(p, parts));
+  const main = parts.filter((p) => ['tops', 'bottoms', 'dress', 'outer', 'shoes'].includes(p.slot) && p.color && p !== coat);
   const out = [];
   const bright = main.filter((p) => p.slot !== 'shoes' && !isNeutral(p.color));
   const colors = [...new Set(main.map((p) => p.color))];
@@ -382,7 +397,7 @@ export const explain = (parts, req, liked = new Set(), idle = new Map(), base = 
   if (req.mourning && parts.some((p) => p.color !== 'ブラック' && !(p.color === 'ホワイト' && isQuiet(p)))) out.unshift('黒でない服が入っています。お葬式では、黒の礼服と黒い靴を選んでください。');
   const plain = req.occasion === 'ceremony' && !parts.some((p) => p.slot === 'dress' || p.type === 'tailored');
   if (plain) out.unshift('式典向きの上着（テーラードジャケットなど）は、手持ちに見つかりませんでした。');
-  else if (occasion && parts.every((p) => Math.abs(p.formal - req.formal) < 1.3)) out.push(`${occasion}に合う服を選んでいます。`);
+  else if (occasion && parts.every((p) => p === coat || Math.abs(p.formal - req.formal) < 1.3)) out.push(`${occasion}に合う服を選んでいます。`);
   const inner = parts.find((p) => p.inner);
   if (inner) out.splice(1, 0, `中には${q(inner)}を着ます。`);
   const wished = parts.filter((p) => ['hat', 'bag'].includes(p.slot) && p.id !== base && req.want.some((w) => TYPES[w]?.slot === p.slot));
@@ -390,7 +405,8 @@ export const explain = (parts, req, liked = new Set(), idle = new Map(), base = 
   const rested = parts.find((p) => p.slot !== 'shoes' && !p.inner && idle.get(p.id) > 0);
   if (rested) out.splice(1, 0, `${q(rested)}は${idle.get(rested.id)}日ぶりです。`);
   // 気をつけることは、前のほうに置く。文が多いと、うしろから切るため。
-  if (outer?.type === 'tailored' && (req.cold || req.season === '冬')) out.splice(1, 0, '寒ければ、上にコートを重ねてください。');
+  if (coat) out.splice(1, 0, `上に${q(coat)}を重ねます。`);
+  else if (outer?.type === 'tailored' && (req.cold || req.season === '冬')) out.splice(1, 0, '寒ければ、上にコートを重ねてください。');
   else if (outer && (req.cold || req.season === '冬')) out.push(`寒さには${q(outer)}で備えられます。`);
   else if (outer && req.season !== '夏') out.push(`${q(outer)}は、気温に合わせて脱ぎ着できます。`);
   else if (parts.every((p) => p.seasons.includes(req.season))) out.push(`どれも${req.season}に着られる服です。`);
@@ -422,12 +438,14 @@ export const suggest = ({ request = '', items, coords = [], wears = null, today 
   const liked = likedPairs(coords);
   const { tired, idle } = turnsOf(closet, usable, wears, req, today);
   for (const [id, n] of countBy(past, (ids) => ids)) if (['tops', 'bottoms', 'dress'].includes(byId.get(id)?.slot)) tired.set(id, Math.max(tired.get(id) || 0, Math.min(n * 0.15, 0.5)));
-  const refused = coords.filter((c) => c.hidden && c.itemIds.every((id) => byId.has(id))).map((c) => c.itemIds);
+  const all = new Map(items.map((i) => [i.id, i]));
+  const of = (id) => byId.get(id) || (all.has(id) ? profile(all.get(id)) : null);
+  // 靴やコートだけが洗濯中でも、「合わない」と答えた組は出さない。
+  const refused = coords.filter((c) => c.hidden && mainOf(c.itemIds.map(of).filter(Boolean)).every((p) => byId.has(p.id))).map((c) => c.itemIds);
   const cores = (sets) => sets.map((ids) => core(ids.map((id) => byId.get(id) || (from?.id === id ? from : null)).filter(Boolean)));
   const shown = new Set(cores([...seen, ...refused]));
   const before = new Set(cores(past));
-  const all = new Map(items.map((i) => [i.id, i]));
-  const disliked = dislikedSets(coords, byId, (id) => (byId.get(id) || (all.has(id) ? profile(all.get(id)) : null))?.slot);
+  const disliked = dislikedSets(coords, byId, of);
   const skip = (parts) => shown.has(core(parts)) || disliked.some((ids) => ids.every((id) => parts.some((p) => p.id === id)));
   const build = (no) => buildOutfits(closet, { base: from, req, liked, count, tired, idle, skip: no });
   const fresh = before.size ? build((parts) => skip(parts) || before.has(core(parts))) : [];

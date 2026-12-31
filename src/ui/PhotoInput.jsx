@@ -70,12 +70,12 @@ export const usePhotoInput = ({ multiple = false, max = multiple ? 40 : 1, onPho
 };
 
 /** 写真を入れる枠。何も選んでいないときに、大きく出す。children は、枠の中に書く説明。 */
-export function PhotoPick({ photos, chooseText = '写真を選ぶ', disabled, className, children }) {
+export function PhotoPick({ photos, disabled, className, children }) {
   return (
     <div className={cx('rounded-3xl border-2 border-dashed border-gray-300 bg-white p-6 text-center space-y-4', className)}>
       {children}
       <div className="flex flex-col min-[400px]:flex-row justify-center gap-3">
-        <Button kind="main" size="lg" icon={ImagePlus} busy={photos.busy} disabled={disabled} onClick={photos.choose}>{chooseText}</Button>
+        <Button kind="main" size="lg" icon={ImagePlus} busy={photos.busy} disabled={disabled} onClick={photos.choose}>写真を選ぶ</Button>
         {photos.canShoot && <Button kind="line" size="lg" icon={Camera} disabled={disabled || photos.busy} onClick={photos.shoot}>カメラで撮る</Button>}
       </div>
       {photos.busy

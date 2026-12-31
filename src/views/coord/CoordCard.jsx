@@ -48,7 +48,8 @@ export function CoordCard({ coord }) {
       {coord.memo && <p className="text-sm text-gray-800 mt-3 leading-relaxed whitespace-pre-wrap break-words line-clamp-3">{coord.memo}</p>}
       {coord.reason && <p className="flex gap-1.5 text-xs text-gray-700 mt-3 leading-relaxed"><Sparkles size={14} className="shrink-0 mt-0.5 text-blue-700" aria-hidden="true" /><span className="line-clamp-2">{coord.reason}</span></p>}
       <Away ids={ids} />
-      <WornLine ids={coord.itemIds} className="my-3" />
+      {/* 着られる服が 1 着だけになった組は、「この組み合わせで着た」日を数えられない。 */}
+      {ids.length === 1 ? <div className="h-3" aria-hidden="true" /> : <WornLine ids={coord.itemIds} className="my-3" />}
       <div className="flex flex-wrap gap-2 mt-auto" onClickCapture={shield}>
         {worn ? <Button icon={Check} disabled className={SLIM}>きょう着ました</Button>
           : ids.length > 0 && <Button kind="tint" icon={Shirt} className={SLIM} aria-label={`「${name}」をきょう着る`} onClick={wearIt}>きょう着る</Button>}
