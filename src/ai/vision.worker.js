@@ -1,5 +1,5 @@
 /**
- * 写真を見る AI を、画面とは別の場所（Worker）で動かす。
+ * 写真を見る AI と、写真の文字を読む AI を、画面とは別の場所（Worker）で動かす。
  * 1 枚に 0.3〜数秒かかるので、画面側で動かすとボタンも文字入力も止まってしまう。
  *
  * 写真はこの端末の外へ出ない。通信するのは、AI の部品を自分のサイトから読むときだけ。
@@ -7,6 +7,8 @@
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import L from './labels.json';
+import CHARACTERS from './characters.json';
+import { decodeText, findBoxes, resample } from './text.js';
 import { colorShares, rankColors } from './color.js';
 
 const SIZE = 224;
@@ -53,31 +55,40 @@ const load = async (url, onBytes) => {
   return out;
 };
 
-let session = null;
-const start = (model) => {
-  session ??= (async () => {
-    let got = 0;
-    let shown = -1;
-    const onBytes = (n) => {
-      got += n;
-      const percent = Math.min(99, Math.floor((got / (model.bytes + WASM_BYTES)) * 100));
-      if (percent !== shown) { shown = percent; postMessage({ progress: percent }); }
-    };
-    let parts;
+// 読みこみの進みぐあい。いくつかを同時に読むので、合計で数える。
+let got = 0;
+let total = 0;
+let shown = 0;
+const fetchPart = async (url, bytes) => {
+  total += bytes;
+  const data = await load(url, (n) => {
+    got += n;
+    const percent = Math.min(99, Math.floor((got / total) * 100));
+    if (percent > shown) { shown = percent; postMessage({ progress: percent }); }
+  });
+  return data;
+};
+const settle = () => { got = 0; total = 0; shown = 0; postMessage({ progress: 100 }); };
+
+let runtime = null;
+const sessions = {};
+const open = (name, model) => {
+  sessions[name] ??= (async () => {
+    let part;
     try {
-      parts = await Promise.all([load(wasmUrl, onBytes), load(model.url, onBytes)]);
+      runtime ??= fetchPart(wasmUrl, WASM_BYTES).then((b) => { ort.env.wasm.wasmBinary = b; });
+      [, part] = await Promise.all([runtime, fetchPart(model.url, model.bytes)]);
     } catch {
+      runtime = null;
       throw new Error('offline');
     }
     // 圏外の控えのページなど、別のものが返ってきたときに「端末が古い」と誤って伝えない。
-    if (parts[1].length !== model.bytes) throw new Error('offline');
-    postMessage({ progress: 100 });
-    ort.env.wasm.wasmBinary = parts[0];
-    return ort.InferenceSession.create(parts[1], { executionProviders: ['wasm'] });
+    if (part.length !== model.bytes) throw new Error('offline');
+    return ort.InferenceSession.create(part, { executionProviders: ['wasm'] });
   })();
   // 失敗したものを覚えたままにすると、電波が戻っても直らない。
-  session.catch(() => { session = null; });
-  return session;
+  sessions[name].catch(() => { sessions[name] = null; });
+  return sessions[name];
 };
 
 const shrink = (px, by) => {
@@ -107,13 +118,51 @@ const look = async (s, px) => {
   };
 };
 
+const FIND_SIDE = 1280;
+const LINE = 48;
+const MAX_LINES = 80;
+
+/** 写真の文字を、行ごとに読む。 */
+const read = async (find, reader, { px, w, h }) => {
+  const k = Math.min(1, FIND_SIDE / Math.max(w, h));
+  const fw = Math.max(32, Math.round((w * k) / 32) * 32);
+  const fh = Math.max(32, Math.round((h * k) / 32) * 32);
+  const small = resample(px, w, [0, 0, w, h], fw, fh);
+  const mean = [0.485, 0.456, 0.406];
+  const std = [0.229, 0.224, 0.225];
+  const input = new Float32Array(3 * fw * fh);
+  for (let i = 0; i < fw * fh; i++) for (let c = 0; c < 3; c++) input[c * fw * fh + i] = (small[i * 3 + c] / 255 - mean[c]) / std[c];
+  const map = (await find.run({ [find.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, fh, fw]) }))[find.outputNames[0]].data;
+
+  const lines = [];
+  for (const box of findBoxes(map, fw, fh, w / fw, h / fh).slice(0, MAX_LINES)) {
+    const lw = Math.max(16, Math.min(2400, Math.round(((box[2] - box[0]) * LINE) / (box[3] - box[1]))));
+    const bgr = resample(px, w, box, lw, LINE);
+    const full = Math.max(320, lw);
+    const x = new Float32Array(3 * LINE * full);
+    for (let y = 0; y < LINE; y++) for (let i = 0; i < lw; i++) for (let c = 0; c < 3; c++) x[(c * LINE + y) * full + i] = bgr[(y * lw + i) * 3 + c] / 127.5 - 1;
+    const out = (await reader.run({ [reader.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, LINE, full]) }))[reader.outputNames[0]];
+    const line = decodeText(out.data, out.dims[1], out.dims[2], CHARACTERS);
+    if (line.text) lines.push({ ...line, x0: box[0], y0: box[1], x1: box[2], y1: box[3] });
+  }
+  return lines;
+};
+
 // 1 件ずつ順に処理する。同時に走らせても速くならず、メモリだけ増える。
 let queue = Promise.resolve();
-onmessage = ({ data: { id, model, pixels } }) => {
+onmessage = ({ data: { id, kind, models, pixels, w, h } }) => {
   queue = queue.then(async () => {
     try {
-      const s = await start(model);
-      postMessage({ id, result: await look(s, pixels) });
+      if (kind === 'read') {
+        // 見た目の AI もこのあと必ず使う。まとめて読んで、進みぐあいを 1 回で済ませる。
+        const parts = await Promise.all([open('textFind', models.textFind), open('textRead', models.textRead), open('vision', models.vision)]);
+        settle();
+        postMessage({ id, result: await read(parts[0], parts[1], { px: pixels, w, h }) });
+      } else {
+        const s = await open('vision', models.vision);
+        settle();
+        postMessage({ id, result: await look(s, pixels) });
+      }
     } catch (err) {
       postMessage({ id, error: err?.message === 'offline' ? 'offline' : 'unsupported' });
     }

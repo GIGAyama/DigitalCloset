@@ -177,6 +177,8 @@ function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfi
 // ============================================================================
 // 4. Main React Application
 // ============================================================================
+const TEXT_FAILED = '写真の文字は読み取れませんでした。ブランドや値段は手で入力してください';
+
 // AI の準備や見くらべの進みぐあい。はじめの 1 回は数十秒かかることがあるので、
 // 止まっているのか進んでいるのかを、必ず言葉で見せる。
 function useAiProgress() {
@@ -639,11 +641,13 @@ function ClosetView({ items, isLoading, onItemClick, onOpenAiStylist }) {
             // 押せるものは <button> にする（Enter / Space も自動で効く）。
             // AIボタンを中に入れ子にできないので、カードは relative な div のまま置き、
             // 中に「画面いっぱいに広がる button」を敷いている。
+            // ⚠️ 写真より上（z-[1]）、AIボタンより下（z-10）に置く。z-0 だと写真が上に重なり、
+            // 写真を押しても詳細が開かない。
             <div key={item.id} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98] relative group fc-outline">
               <button
                 type="button"
                 onClick={() => onItemClick(item)}
-                className="absolute inset-0 z-0 w-full h-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-700 rounded-2xl"
+                className="absolute inset-0 z-[1] w-full h-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-700 rounded-2xl"
                 aria-label={`${item.name} の詳細をひらく`}
               />
               <FadeImage src={item.imageUrl} alt="" className="aspect-square w-full border-b border-gray-50" />
@@ -734,7 +738,7 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
       } else {
         images = [formData.imageUrl];
       }
-      const metadata = await analyzeImages(images, customCategories, customColors);
+      const { data: metadata, textFailed } = await analyzeImages(images, hasAiPhotos ? aiAnalysisFiles : images, customCategories, customColors);
       // Update main image if new photos were provided
       if (hasAiPhotos) {
         const mainImage = await compressImage(aiAnalysisFiles[0]);
@@ -746,7 +750,7 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
       aiAnalysisPreviews.forEach(p => URL.revokeObjectURL(p));
       setAiAnalysisFiles([]);
       setAiAnalysisPreviews([]);
-      showToast('AI解析が完了しました', 'success');
+      if (textFailed) showToast(TEXT_FAILED, 'error'); else showToast('AI解析が完了しました', 'success');
     } catch (err) {
       showToast(err.message || 'AI解析に失敗しました', 'error');
     } finally {
@@ -1454,7 +1458,8 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
     setIsProcessing(true); setStep(2);
     try {
       const compressedImages = await Promise.all(files.map(f => compressImage(f)));
-      const metadata = await analyzeImages(compressedImages, customCategories, customColors);
+      const { data: metadata, textFailed } = await analyzeImages(compressedImages, files, customCategories, customColors);
+      if (textFailed) showToast(TEXT_FAILED, 'error');
       setFormData({ ...formData, ...metadata, _compressedImages: compressedImages });
       setStep(3);
     } catch (err) { showToast(err.message || 'エラーが発生しました', 'error'); setStep(1); } finally { setIsProcessing(false); }
@@ -1508,7 +1513,7 @@ function AddView({ customCategories, customColors, showToast, onSuccess }) {
                   <span className="text-[11px] font-bold">写真を追加</span>
                 </button>
               </div>
-              <p className="text-[11px] text-gray-500 text-center">{`服だけを真ん中に大きく写すと、AIの読み取りが正確になります（1枚目がメイン、${MAX_AI_IMAGES}枚まで）。写真はこの端末の外へ出ません`}</p>
+              <p className="text-[11px] text-gray-500 text-center">{`商品ページの画面写真を選ぶと、ブランド・値段・組成も読み取ります。写真は${MAX_AI_IMAGES}枚まで読み、この端末の外へ出ません`}</p>
 
               {!isManual ? (
                 <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
@@ -1693,8 +1698,8 @@ function SettingsView({ customCategories, setCustomCategories, customColors, set
         <ul className="text-xs text-gray-600 leading-relaxed space-y-2 list-disc pl-4">
           <li>登録も準備もいりません。無料で、何回でも使えます。</li>
           <li>AIはこの端末の中で動きます。写真も質問も、外へは送られません。</li>
-          <li>写真を使う機能は、はじめの1回だけAIの読みこみ（約45MB）があります。Wi-Fiのある所で使いはじめてください。そのあとは圏外でも使えます。</li>
-          <li>ブランド名・値段・購入年は、写真からは読み取れません。手で入力してください。</li>
+          <li>写真を使う機能は、はじめの1回だけAIの読みこみ（約50MB）があります。Wi-Fiのある所で使いはじめてください。そのあとは圏外でも使えます。</li>
+          <li>ブランド名・値段・組成は、商品ページの画面写真や品質表示のように、文字で写っているときに読み取れます。</li>
           <li>AIはまちがえることがあります。内容を確かめてから保存してください。</li>
         </ul>
       </section>

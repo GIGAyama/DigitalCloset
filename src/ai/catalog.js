@@ -63,13 +63,26 @@ export const SLOTS = {
 export const PATTERNS = { solid: '', stripe: 'ストライプ', check: 'チェック', floral: '花柄', dot: 'ドット', print: 'プリント', camo: '迷彩' };
 export const SEASONS = ['春', '夏', '秋', '冬'];
 
+// 商品ページの題名は英語のことが多い。
+const ENGLISH = {
+  tshirt: /T-?SHIRT|\bTEE\b/i, longtee: /LONG ?SLEEVE|CUT ?SEW/i, sweatshirt: /SWEAT ?SHIRT|CREW ?NECK SWEAT/i, hoodie: /HOODIE|PARKA|HOODED/i,
+  cardigan: /CARDIGAN/i, knit: /SWEATER|KNIT|PULLOVER/i, polo: /POLO( SHIRT)?/i, shirt: /SHIRT/i, blouse: /BLOUSE/i, tank: /TANK ?TOP/i,
+  tailored: /BLAZER|TAILORED JACKET/i, denimjacket: /DENIM JACKET|TRUCKER JACKET/i, leatherjacket: /LEATHER JACKET/i, down: /DOWN (JACKET|COAT|PARKA|VEST)|PUFFER( JACKET)?/i,
+  coat: /COAT/i, jacket: /JACKET|BLOUSON/i, dress: /\bDRESS\b|ONE ?PIECE/i, jeans: /JEANS|DENIM PANTS/i, slacks: /SLACKS/i, sweatpants: /SWEAT ?PANTS|JOGGER/i,
+  shorts: /\bSHORTS\b|SHORT PANTS/i, skirt: /SKIRT/i, pants: /PANTS|TROUSERS|CHINOS?/i, leathershoes: /LOAFERS?|LEATHER SHOES/i, boots: /BOOTS/i, sandals: /SANDALS?/i,
+  heels: /PUMPS|HEELS/i, sneakers: /SNEAKERS?/i, beanie: /BEANIE|KNIT CAP/i, cap: /\bCAP\b/i, hat: /\bHAT\b/i, backpack: /BACK ?PACK|RUCKSACK/i, bag: /\bBAG\b|TOTE/i,
+  scarf: /SCARF|MUFFLER/i, belt: /\bBELT\b/i, socks: /\bSOCKS\b/i,
+};
+
 /** 文章の中の、いちばん長く一致した種類。「スウェットパンツ」を「スウェット」と読まないため。 */
 export const typeInText = (text) => {
   let best = null;
   let len = 0;
   for (const [key, t] of Object.entries(TYPES)) {
-    const m = String(text || '').match(t.words);
-    if (m && m[0].length > len) { best = key; len = m[0].length; }
+    for (const words of [t.words, ENGLISH[key]]) {
+      const m = words && String(text || '').match(words);
+      if (m && m[0].length > len) { best = key; len = m[0].length; }
+    }
   }
   return best;
 };
