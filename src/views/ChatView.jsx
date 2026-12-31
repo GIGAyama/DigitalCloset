@@ -91,7 +91,8 @@ export default function ChatView({ mode: first }) {
     if (!aim) return;
     const el = document.getElementById(`reply-${aim.id}`);
     if (el) el.scrollIntoView({ block: 'start', behavior: aim.now ? 'auto' : moving() }); else scroller.current?.scrollTo({ top: 0 });
-    if (aim.focus) el?.focus({ preventScroll: true });
+    // 答えを待つ間に、次の質問を書きはじめていたら、そのまま書けるようにする。
+    if (aim.focus && !document.activeElement?.matches('textarea, input')) el?.focus({ preventScroll: true });
   }, [aim, scroller]);
 
   const photos = usePhotoInput({

@@ -50,9 +50,13 @@ export const swatch = (name) => { const hit = SAMPLES[canonicalColor(name)]; ret
 /** 1 つの言葉を、色と残りに分ける。「黒パンツ」→ ['ブラック', 'パンツ']。色が無ければ [null, もとの言葉]。 */
 export const splitColor = (word) => { const k = canonicalColor(word); return k ? [k, word.replace(ALIASES[k], '')] : [null, word]; };
 
+// 色の字は入っていても、色のことではない言葉。「お茶会のコーデ」に、茶色の服をすすめないように。
+const NOT_TONE = /お茶|[紅緑抹麦]茶|茶(?=会|道|話|わん|碗|菓子)|赤(?=ちゃん|ん坊|十字|字)|青(?=空|年|少年|春)|黒板|目黒|面白|告白|白(?=衣|紙|髪|熊)|紫外線|生成 ?AI|黄(?=砂|身)|桃の節句|緑の日/gi;
+/** 質問や要望の文の中の色。1 つも無ければ null。 */
+export const colorInText = (text) => canonicalColor(String(text || '').replace(NOT_TONE, ' '));
 /** 文章の中の色を、ぜんぶ。「ワインレッド」を「レッド」とも読まないよう、見つけた言葉は消しながら探す。 */
 export const colorsInText = (text) => {
-  let rest = String(text || '');
+  let rest = String(text || '').replace(NOT_TONE, ' ');
   return Object.keys(ALIASES).filter((k) => { const hit = ALIASES[k].test(rest); if (hit) rest = rest.replace(ALIASES[k], ' '); return hit; });
 };
 

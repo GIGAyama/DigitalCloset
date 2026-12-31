@@ -429,7 +429,7 @@ test('逆引きは、写真と同じ色と種類の服を選ぶ', () => {
   assert.match(r.reason, /「ネイビーのニット」と「ベージュのチノパンツ」/);
   // 上だけの写真で、下まで言い当てない
   const half = recreate([seen('down', 'グレー'), seen('coat', 'グレー'), { ...seen('coat', 'グレー') }], '', CLOSET, new Map(), similarity);
-  assert.match(half.reason, /写真には「グレーのコート」が写っています.*ボトムスは写っていないので/);
+  assert.match(half.reason, /写真は「グレーのコート」に見えます.*ボトムスははっきり見えなかったので/);
   assert.ok(half.itemIds.includes('o1') && half.itemIds.some((id) => id.startsWith('b')), half.itemIds.join());
   // 手持ちに無い場所を知らせる
   const none = recreate([seen('knit', 'ネイビー'), seen('knit', 'ネイビー'), seen('pants', 'ベージュ')], '', CLOSET.filter((i) => i.category !== 'ボトムス'), new Map(), similarity);

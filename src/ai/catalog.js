@@ -60,6 +60,11 @@ export const SLOTS = {
   acc: { name: '小物', words: /アクセサリー|小物|雑貨/ },
 };
 
+/** 「パンツ」「帽子」のように、いくつかの種類をまとめて呼ぶ言葉。 */
+const WIDE = { pants: ['pants', 'jeans', 'slacks', 'sweatpants', 'shorts'], top: ['top', 'tshirt', 'longtee', 'sweatshirt', 'hoodie', 'cardigan', 'knit', 'polo', 'shirt', 'blouse', 'tank'], hat: ['hat', 'cap', 'beanie'], bag: ['bag', 'backpack'] };
+/** その種類の服か。「パンツ」と聞かれたら、ジーンズやスラックスも入る。 */
+export const isType = (p, type) => !type || p.type === type || Boolean(WIDE[type]?.includes(p.type));
+
 export const PATTERNS = { solid: '', stripe: 'ストライプ', check: 'チェック', floral: '花柄', dot: 'ドット', print: 'プリント', camo: '迷彩' };
 export const SEASONS = ['春', '夏', '秋', '冬'];
 
@@ -95,6 +100,18 @@ export const typesInText = (text) => {
   return [...new Set(out)];
 };
 
+/** 文章の中の服の種類を、出てきた順に。[{ key, at 始まり, end 終わり }] */
+export const typeHits = (text) => {
+  const out = [];
+  let rest = String(text || '');
+  for (let hit = longest(rest); hit && out.length < 6; hit = longest(rest)) {
+    const at = rest.indexOf(hit.word);
+    out.push({ key: hit.key, at, end: at + hit.word.length });
+    rest = rest.slice(0, at) + '\u3000'.repeat(hit.word.length) + rest.slice(at + hit.word.length);
+  }
+  return out.sort((a, b) => a.at - b.at);
+};
+
 /** 「トップス」「靴」のような、大きなくくりの言葉。 */
 export const groupInText = (text) => Object.keys(SLOTS).find((k) => SLOTS[k].words.test(text || '')) || null;
 /** 文章の中の着る場所。大きなくくりを先に見て、無ければ服の種類から決める。 */
@@ -126,4 +143,9 @@ const CARE_SLOT = {
   hat: '汗をかいたら内側をかたくしぼった布でふき、形を整えて陰干ししてください。',
   acc: '使ったあとにやわらかい布でふいてからしまうと、きれいなまま保てます。',
 };
-export const careFor = (type, material) => `${CARE[material] || CARE_SLOT[TYPES[type]?.slot] || CARE_SLOT.tops}洗う前に、洗濯表示を確かめてください。`;
+// 素材よりも、作りで洗い方が決まるもの。
+const CARE_TYPE = {
+  sneakers: 'ひもと中敷きを外し、ブラシで泥を落としてから、ぬるま湯と中性洗剤で手洗いして、日かげで干してください。続けてはかずに 1 日休ませると、長持ちします。',
+  down: 'ファスナーを閉め、おしゃれ着用の洗剤でやさしく押し洗いし、中綿をほぐしながらよく乾かすと、ふくらみが戻りやすいです。高い温度のアイロンは避けてください。',
+};
+export const careFor = (type, material) => `${CARE_TYPE[type] || CARE[material] || CARE_SLOT[TYPES[type]?.slot] || CARE_SLOT.tops}洗う前に、洗濯表示を確かめてください。`;

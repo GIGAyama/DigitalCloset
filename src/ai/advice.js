@@ -106,11 +106,17 @@ export const priceInText = (text = '') => {
 };
 
 const ENOUGH = 10;   // これより少ない手持ちでは、買うかどうかを言い切らない
+/** 「ひとこと」に書いてある、その服の種類。「ジーンズに合わせたい」「ニットは持っている」の服は、買おうとしているものではない。 */
+const typeInNote = (note) => typeInText(String(note).normalize('NFKC').split(/[、。\n]/).filter((s) => !/(?:に|と)(?:は|も)?(?:よく)?(?:似?合|使)|持って|ある|くらべ|比べ|似て/.test(s)).join('、'));
 /**
  * 買おうか迷っている服を、手持ちの服とくらべる。look は写真を見た結果。商品名しか分からなければ null。
  * 返り値は { text 答えの文, stop 見送るべきか, name, price, brand, alike 似ている手持ちの ID, outfit { itemIds, reason } | null }
  */
-export const judgePurchase = ({ look, page = {}, note = '', items, looks, similarity, wears = null, now = new Date() }) => {
+export const judgePurchase = ({ look: shot, page = {}, note = '', items, looks, similarity, wears = null, now = new Date() }) => {
+  // 「ニットです」と書いてあれば、見た目の判断より確か。商品名に種類が書いてあれば、それを使う。
+  const told = !typeInText(page.name) && typeInNote(note);
+  const look = shot && told ? { ...shot, types: { [told]: 1 } } : shot;
+  const { sure, types } = reading(look ? [look] : [], page);
   const guess = toMetadata(look ? [look] : [], [], [], page);
   const wish = { ...profile({ id: '__wish', name: guess.name, seasons: guess.seasons, category: '' }, look), name: guess.name };
   const price = guess.price ?? priceInText(note);
@@ -118,7 +124,7 @@ export const judgePurchase = ({ look, page = {}, note = '', items, looks, simila
   const few = own.length < ENOUGH;
   const closet = own.map((i) => profile(i, looks.get(i.id)));
   const same = closet.filter((p) => p.slot === wish.slot);
-  const alike = same.map((p) => ({ p, near: (p.type === wish.type) + (p.color === wish.color) + (p.vec && similarity(p.vec, wish.vec) > 0.8 ? 1 : 0) }))
+  const alike = same.map((p) => ({ p, near: (p.type === wish.type) + (p.color === wish.color) + (p.vec && wish.vec && similarity(p.vec, wish.vec) > 0.8 ? 1 : 0) }))
     .filter((x) => x.near >= 2).sort((a, b) => b.near - a.near).map((x) => x.p);
   const kin = same.filter((p) => p.type && p.type === wish.type);
   const season = wish.seasons.includes(readRequest(note, now).season) ? '' : wish.seasons[0];
@@ -136,7 +142,9 @@ export const judgePurchase = ({ look, page = {}, note = '', items, looks, simila
   const bad = [];
   if (alike.length) bad.push(`${names(alike, 3)}と、種類や色がよく似ています。`);
   if (kin.length >= 3) bad.push(`${TYPES[wish.type].name}は、もう${kin.length}着あります。`);
-  if (!few && partners.length < 3) bad.push(`合わせやすい手持ちが${partners.length ? `${partners.length}着しか` : 'まだ'}ありません。`);
+  // 商品の写真が無いと、色が分からない。分からないことを「合う服が無い」と言わない。
+  const blind = !wish.color;
+  if (!few && !blind && partners.length < 3) bad.push(`合わせやすい手持ちが${partners.length ? `${partners.length}着しか` : 'まだ'}ありません。`);
   if (!wish.seasons.includes(seasonNow(now))) bad.push(`${wish.seasons.join('・')}向きの服なので、すぐには着られません。`);
   if (wish.pattern !== 'solid' && wish.pattern !== 'print') bad.push(`${PATTERNS[wish.pattern]}は合わせる相手を選びます。`);
 
@@ -156,9 +164,11 @@ export const judgePurchase = ({ look, page = {}, note = '', items, looks, simila
   // よく似た服があるとき、それをよく着ているなら買い足す理由に、着ていないなら見送る理由になる。
   const near = alike[0] && wears?.get(alike[0].id);
   if (near) facts.push(near.count ? `${q(alike[0])}は、これまでに${near.count}回着ています。${near.count >= 20 ? 'よく着る形なので、くたびれているなら買いかえどきかもしれません。' : ''}` : `${q(alike[0])}は、まだ着た記録がありません。`);
-  const stop = !few && (alike.length > 0 || kin.length >= 3 || partners.length < 3);
+  const stop = !few && sure && (alike.length > 0 || kin.length >= 3 || (!blind && partners.length < 3));
   const verdict = few ? `登録が${own.length}着なので、まだはっきりとは言えません。${alike.length ? `ただ、${q(alike[0])}とよく似ています。` : ''}ふだん着る服を${ENOUGH}着ほど登録すると、くらべられるようになります。`
+    : !sure ? `写真からは種類がはっきり分からなかったので、まだはっきりとは言えません。${types.map((k) => TYPES[k].name).join('・')}のどれかに見えます。「ひとこと」に「${TYPES[types[1] || types[0]].name}です」のように書くと、くらべ直せます。`
     : stop ? `見送るのがおすすめです。${alike.length ? `まず${q(alike[0])}を着て、足りないと感じてから考えましょう。` : kin.length >= 3 ? '同じ種類の服が足りています。' : '買っても出番が少なくなりそうです。'}`
+      : blind ? '色が分からないので、まだはっきりとは言えません。商品の写真も写っている画面だと、合う服をくらべられます。'
       : '買ってもよさそうです。買う前に、1週間おいてもほしいかを確かめると失敗しにくいです。';
   const text = [
     page.name ? `「${guess.name}」${page.price ? `（${yen(page.price)}）` : ''}のページですね。` : `写真は「${guess.name}」に見えます。`,
@@ -247,9 +257,9 @@ export const recreate = ([whole, upper, lower], note, items, looks, similarity) 
   return {
     itemIds: parts.map((p) => p.id), missing,
     reason: [
-      hidden ? `写真には「${say(wants[0])}」が写っています。` : `写真は${wants.map(say).join('と')}のコーデに見えます。`,
+      hidden ? `写真は「${say(wants[0])}」に見えます。` : `写真は${wants.map(say).join('と')}のコーデに見えます。`,
       missing.length === wants.length ? '' : exact.length ? `${exact.map(([, p]) => q(p)).join('と')}で色を合わせました。` : '同じ色の服が無かったので、形や雰囲気の近いものを選びました。',
-      hidden && parts.length > 1 ? `${hidden}は写っていないので、手持ちから合うものを選びました。` : '',
+      hidden && parts.length > 1 ? `${hidden}ははっきり見えなかったので、手持ちから合うものを選びました。` : '',
       missing.length ? `${missing.join('と')}は、手持ちに登録がありません。` : '',
     ].join(''),
   };

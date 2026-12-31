@@ -2,7 +2,7 @@
  * カレンダーの計算。月の表・月の移り方・その日の服の並べ方・すぐ入れられる服の組。
  */
 import { slotInText } from '../ai/catalog.js';
-import { daysBetween, fromYmd, shiftDays, ymd } from './date.js';
+import { daysBetween, fromYmd, shiftDays, weekStart, ymd } from './date.js';
 import { lastTime, lastYear } from './days.js';
 import { isAtHand, seasonNow, wearCount } from './items.js';
 
@@ -131,7 +131,6 @@ export const coordOrder = (coords, byId, date) => {
 };
 
 // --- 日ごとに見る ------------------------------------------------------------
-const weekStart = (date) => shiftDays(date, -fromYmd(date).getDay());
 /** 日付を、日曜から始まる週ごとにまとめる。[{ from: 週のはじめの日, dates }]。どちらも新しい順。 */
 export const byWeek = (dates) => {
   const map = new Map();

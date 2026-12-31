@@ -21,6 +21,9 @@ export const daysBetween = (a, b) => {
 /** date から n 日ずらした日。 */
 export const shiftDays = (s, n) => { const [y, m, d] = parts(s); return ymd(new Date(y, m - 1, d + n)); };
 
+/** その日のある週の、はじめの日曜日。 */
+export const weekStart = (s) => shiftDays(s, -fromYmd(s).getDay());
+
 /** 「きのう」「3週間前」のような言い方。 */
 export const ago = (s, today = ymd()) => {
   const n = daysBetween(s, today);
