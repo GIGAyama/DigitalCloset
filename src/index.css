@@ -138,6 +138,10 @@ main:has(.action-bar) { scroll-padding-bottom: 6rem; }
 @layer components {
   .focus-inset:focus-visible { outline-offset: -3px; }
 
+  /* 服の名前（ui の Name）。印を入れた切れ目で折り返し、1 行に入らない長い言葉だけを、途中で折り返す。
+     auto-phrase の分かる端末では、それが見つけた切れ目でも折り返す。 */
+  .words { word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+
   /* 服の写真を並べるます目。スマホでは 2 列、広い画面では入るだけ並べる。 */
   .tile-grid {
     display: grid;

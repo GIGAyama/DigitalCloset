@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { EMPTY_QUERY } from '../../lib/items.js';
 import { useKept, useNav } from '../../nav.jsx';
-import { Button, Photo, cx } from '../../ui/index.jsx';
+import { Button, Name, Photo, cx } from '../../ui/index.jsx';
 
 /** しぼった一覧をひらく。タブを押したのとちがい、「戻る」でこのダッシュボードへ帰ってこられる。 */
 export const useOpenList = () => {
@@ -52,7 +52,7 @@ export function StripItem({ item, nav, note, children }) {
     <li className="shrink-0 w-28 sm:w-32 flex flex-col gap-2">
       <button type="button" data-nav={nav} onClick={() => go({ view: 'detail', id: item.id })} className="block w-full text-left rounded-2xl transition active:scale-95 forced-colors:p-1">
         <Photo src={item.imageUrl} className="aspect-square w-full rounded-2xl border border-gray-200" />
-        <span className="text-xs font-bold text-gray-900 mt-1.5 leading-snug line-clamp-2">{item.name}</span>
+        <Name text={item.name} className="text-xs font-bold text-gray-900 mt-1.5 leading-snug line-clamp-2" />
         <span className="block text-xs text-gray-600 mt-0.5">{note}</span>
       </button>
       {children && <span className="mt-auto">{children}</span>}

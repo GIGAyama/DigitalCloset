@@ -5,7 +5,7 @@ import { useNav } from '../../nav.jsx';
 import { ago, jpDate } from '../../lib/date.js';
 import { dressed, quickSets } from '../../lib/calendar.js';
 import { sameSet } from '../../lib/items.js';
-import { Button, Card, Photo, cx } from '../../ui/index.jsx';
+import { Button, Card, Name, Photo, cx } from '../../ui/index.jsx';
 import { useToast } from '../../ui/toast.jsx';
 import { useActions } from '../../ui/useActions.js';
 import { CoordDialog } from './CoordDialog.jsx';
@@ -25,7 +25,7 @@ function Worn({ item, plan, onRemove }) {
           <Photo src={item.imageUrl} className={cx('aspect-square w-full rounded-2xl', plan ? 'border-2 border-dashed border-gray-500' : 'border border-gray-200', item.disposedAt && 'opacity-50 grayscale')} />
           {away && <span className="absolute inset-x-0 bottom-0 bg-gray-900 text-white text-xs font-bold text-center py-0.5">{away}</span>}
         </span>
-        <span className="line-clamp-2 text-xs text-gray-700 mt-1 px-0.5 leading-snug">{item.disposedAt ? '手放した服：' : ''}{item.name}</span>
+        <Name text={`${item.disposedAt ? '手放した服：' : ''}${item.name}`} className="line-clamp-2 text-xs text-gray-700 mt-1 px-0.5 leading-snug" />
       </button>
       <button type="button" data-off onClick={onRemove} aria-label={`${item.name}を外す`} title="外す" className="tap-44 absolute top-1 right-1 w-7 h-7 rounded-full bg-white text-gray-800 border border-gray-300 shadow-sm flex items-center justify-center transition hover:bg-gray-100 active:scale-90"><X size={16} aria-hidden="true" /></button>
     </li>

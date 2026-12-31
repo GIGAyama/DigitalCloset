@@ -26,18 +26,18 @@ export const tileNote = (item, { sort, idle }, wears, today = ymd()) => {
 const SEAM = /[ぁ-ん](?=[ァ-ヶ一-龠A-Z])|[一-龠々](?=[ァ-ヶ])|[ァ-ヶー](?=[一-龠A-Z])/g;
 // カタカナの続く名前は、終わりの「〜シャツ」「〜ジャケット」の前でも切れる。
 const WEAR = /^(.*[ァ-ヶー]{2})(シャツ|ニット|セーター|カットソー|スウェット|パーカー|カーディガン|ベスト|ジャケット|コート|ブルゾン|パンツ|スラックス|スカート|ワンピース|シューズ|ブーツ|サンダル|スニーカー|バッグ)$/;
-const LINE = 8;   // 狭い画面のカードで、名前の 1 行に入る文字の数
 /**
  * 名前を、読みやすい切れ目で分ける。「グリーンの長／袖カットソー」ではなく「グリーンの／長袖カットソー」と折り返すため。
  * 切れ目だけで折り返すと 2 行に入らない名前は null（どこで切れてもよい）。
+ *   line … カードの 1 行に入る文字の数。8 は、いちばん狭い画面のとき。Infinity なら、いつも分けて返す
  */
-export const phrases = (name) => {
+export const phrases = (name, line = 8) => {
   const parts = name.replace(SEAM, '$&\u200b').split('\u200b').flatMap((p) => p.match(WEAR)?.slice(1) || [p]);
   const width = (s) => [...s].reduce((n, c) => n + (c <= '~' ? 0.6 : 1), 0);
   let [lines, used] = [1, 0];
   for (const p of parts) {
-    if (width(p) > LINE) return null;
-    if (used + width(p) > LINE) { lines += 1; used = 0; }
+    if (width(p) > line) return null;
+    if (used + width(p) > line) { lines += 1; used = 0; }
     used += width(p);
   }
   return lines <= 2 ? parts : null;

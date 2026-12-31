@@ -4,6 +4,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ImageOff, Loader2, Star, X } from 'lucide-react';
+import { phrases } from '../lib/shelf.js';
 import { useBackToClose, useNav } from '../nav.jsx';
 import { forget } from './inbox.js';
 
@@ -176,6 +177,11 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
   );
 }
 
+/** 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。 */
+export const Name = ({ text, className }) => (
+  <span className={cx('words', className)}>{phrases(text, Infinity).map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>)}</span>
+);
+
 /** 選べる服の 1 マス。selected なら印を付ける。色だけに頼らず、印の形でも分かるようにする。 */
 export function ItemTile({ item, selected = false, note, disabled, onClick, className, tabIndex }) {
   return (
@@ -186,7 +192,7 @@ export function ItemTile({ item, selected = false, note, disabled, onClick, clas
         {selected && <span className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center shadow"><Check size={18} strokeWidth={3} aria-hidden="true" /></span>}
         {note && <span className="absolute inset-x-0 bottom-0 bg-gray-900 text-white text-xs font-bold text-center py-0.5">{note}</span>}
       </span>
-      <span className="text-xs text-gray-700 mt-1 px-0.5 leading-snug line-clamp-2">{item.name}</span>
+      <Name text={item.name} className="text-xs text-gray-700 mt-1 px-0.5 leading-snug line-clamp-2" />
     </button>
   );
 }

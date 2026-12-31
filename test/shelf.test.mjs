@@ -39,6 +39,8 @@ test('名前は、言葉の切れ目で折り返す', () => {
   assert.equal(cut('白のオックスフォードシャツ'), null, '切れ目で切ると 3 行になる');
   assert.equal(cut('ネイビーのテーラードジャケット'), null);
   assert.equal(cut(''), '');
+  const wide = (name) => phrases(name, 10)?.join('｜') ?? null;
+  assert.deepEqual([cut('カーキのマウンテンパーカー'), wide('カーキのマウンテンパーカー'), wide('ネイビーのクルーネックプルオーバーニット')], [null, 'カーキの｜マウンテン｜パーカー', null], '広いカードなら 2 行に入る');
   for (const name of ['母の服（青）', '夏用  帽子 / 紺', 'ｽｰﾂ上下・紺', '\u{1F455}の服', 'むらさき']) assert.equal(phrases(name).join(''), name, '文字が消えたり増えたりしない');
 });
 

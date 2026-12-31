@@ -1,7 +1,7 @@
 import React from 'react';
 import { useCloset } from '../closet.jsx';
 import { useNav } from '../nav.jsx';
-import { Photo, cx } from './index.jsx';
+import { Name, Photo, cx } from './index.jsx';
 
 /**
  * コーデの服を横に並べる。押すと、その服の詳細を開く。
@@ -18,7 +18,7 @@ export function Outfit({ ids, wrap = false, size = wrap ? 'w-[calc(25%-0.5rem)] 
         const inside = (
           <>
             <Photo src={i.imageUrl} className={cx('aspect-square w-full rounded-2xl border border-gray-200', i.disposedAt && 'opacity-50 grayscale')} />
-            {names && <span className="text-xs text-gray-700 mt-1 leading-snug line-clamp-3">{i.disposedAt ? '手放した服：' : ''}{i.name}</span>}
+            {names && <Name text={`${i.disposedAt ? '手放した服：' : ''}${i.name}`} className="text-xs text-gray-700 mt-1 leading-snug line-clamp-3" />}
           </>
         );
         return (

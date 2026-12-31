@@ -10,13 +10,17 @@ const RING = 'outline-none after:absolute after:inset-0 after:rounded-2xl after:
 const round = 'w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center';
 /** 服の名前。なるべく言葉の切れ目で折り返し、2 行に入れる。とても長い名前は 3 行で止める（全部は、詳細と title で読める）。 */
 function Name({ text, small }) {
-  const parts = phrases(text);
+  const tight = phrases(text);
+  // 10 文字入る広さのカードでだけ、切れ目で折り返せる名前もある。せまいカードでは 3 行になるので、どこで切れてもよいことにする。
+  const wide = !tight && !small && phrases(text, 10);
+  const parts = tight || wide;
   // title は、名前の字だけに付ける。ボタンに付けると、読み上げで同じ名前が 2 回読まれる。
-  return (
-    <span title={text.length > 24 ? text : undefined} className={cx('font-bold text-gray-900 leading-snug break-words [text-wrap:balance]', small ? 'text-xs' : 'text-sm', parts ? '[word-break:keep-all]' : '[word-break:normal]', text.length > 24 ? 'line-clamp-3' : 'block')}>
+  const name = (
+    <span title={text.length > 24 ? text : undefined} className={cx('font-bold text-gray-900 leading-snug break-words [text-wrap:balance]', small ? 'text-xs' : 'text-sm', tight ? '[word-break:keep-all]' : '[word-break:normal]', wide && '[@container_(min-width:143px)]:[word-break:keep-all]', text.length > 24 ? 'line-clamp-3' : 'block')}>
       {parts ? parts.map((p, n) => <React.Fragment key={n}>{n > 0 && <wbr />}{p}</React.Fragment>) : text}
     </span>
   );
+  return wide ? <span className="block [container-type:inline-size]">{name}</span> : name;
 }
 
 /**

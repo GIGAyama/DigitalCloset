@@ -6,7 +6,7 @@ import { splitReply } from '../../lib/talk.js';
 import { useKept, useNav } from '../../nav.jsx';
 import { Outfit } from '../../ui/Outfit.jsx';
 import { OutfitCard } from '../../ui/OutfitCard.jsx';
-import { Button, Card, Photo, cx } from '../../ui/index.jsx';
+import { Button, Card, Name, Photo, cx } from '../../ui/index.jsx';
 
 /** AI の文。 */
 export const Bubble = ({ children, className = 'text-base' }) => <p className={cx('w-fit max-w-full px-4 py-3 rounded-2xl rounded-tl-md bg-white border border-gray-200 text-gray-900 leading-relaxed whitespace-pre-wrap break-words fc-outline', className)}>{children}</p>;
@@ -29,7 +29,7 @@ function Items({ group, nav }) {
           <li key={i.id}>
             <button type="button" data-nav={`${nav}-${i.id}`} onClick={() => go({ view: 'detail', id: i.id })} className="block w-full text-left rounded-2xl transition active:scale-95">
               <Photo src={i.imageUrl} className={cx('aspect-square w-full rounded-2xl border border-gray-200', i.disposedAt && 'opacity-50 grayscale')} />
-              <span className="mt-1 text-xs text-gray-700 leading-snug line-clamp-3">{i.disposedAt ? '手放した服：' : ''}{i.name}</span>
+              <Name text={`${i.disposedAt ? '手放した服：' : ''}${i.name}`} className="mt-1 text-xs text-gray-700 leading-snug line-clamp-3" />
               {group.notes?.[i.id] && <span className="block text-xs font-bold text-gray-900">{group.notes[i.id]}</span>}
             </button>
           </li>
