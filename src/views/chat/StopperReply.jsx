@@ -5,7 +5,7 @@ import { priceInNote, readAnswer } from '../../lib/deciding.js';
 import { yen } from '../../lib/items.js';
 import { useNav } from '../../nav.jsx';
 import { Outfit } from '../../ui/Outfit.jsx';
-import { Button, Card, Photo } from '../../ui/index.jsx';
+import { Button, Card, NameTitle, Photo } from '../../ui/index.jsx';
 import { shield } from '../../ui/press.js';
 import { Points, Verdict, isUnsure } from '../wishes/Advice.jsx';
 import { Similar } from '../wishes/Similar.jsx';
@@ -40,7 +40,7 @@ export function StopperReply({ turn, onView }) {
         <button type="button" aria-label={`${reply.name}の写真を大きく見る`} onClick={() => onView({ src: photo, alt: reply.name })} className="shrink-0 rounded-2xl"><Photo src={photo} className="w-20 h-20 rounded-2xl border border-gray-200" /></button>
         <div className="flex-1 basis-32 min-w-0">
           {reply.brand && <p className="text-xs text-gray-600">{reply.brand}</p>}
-          <h4 className="font-bold text-gray-900 leading-snug break-words">{reply.name}</h4>
+          <NameTitle as="h4" text={reply.name} className="font-bold text-gray-900 leading-snug" />
           {!/のページですね/.test(a.lead[0]) && <p className="text-xs text-gray-600 mt-0.5">名前は、写真からの見立てです</p>}
           {price !== null && <p className="text-lg font-bold text-gray-900">{yen(price)}</p>}
           {price > 0 && <p className="text-sm text-gray-800">30回着ると、1回あたり<strong>{yen(Math.round(price / 30))}</strong></p>}

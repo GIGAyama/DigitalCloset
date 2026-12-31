@@ -46,7 +46,7 @@ function Calendar({ date, pick, hop }) {
 
   if (!active.length && !byDay.size) return <NeedItems text="服を登録すると、着た日を記録できます。">{null}</NeedItems>;
   return (
-    <div className="cal w-full max-w-[88rem] mx-auto animate-in fade-in md:grid md:grid-cols-[minmax(0,1fr)_min(17rem,44%)] md:items-start md:gap-4 md:p-4 lg:grid-cols-[minmax(0,1fr)_min(23rem,44%)] lg:gap-6 lg:p-6 2xl:grid-cols-[minmax(0,1fr)_min(28rem,44%)] short:!grid short:!grid-cols-[minmax(min(20rem,62%),1.35fr)_minmax(0,1fr)] short:!items-stretch short:!gap-0 short:!p-0">
+    <div className="cal page-body w-full max-w-[88rem] mx-auto animate-in fade-in md:grid md:grid-cols-[minmax(0,1fr)_min(17rem,44%)] md:items-start md:gap-4 md:p-4 lg:grid-cols-[minmax(0,1fr)_min(23rem,44%)] lg:gap-6 lg:p-6 2xl:grid-cols-[minmax(0,1fr)_min(28rem,44%)] short:!grid short:!grid-cols-[minmax(min(20rem,62%),1.35fr)_minmax(0,1fr)] short:!items-stretch short:!gap-0 short:!p-0">
       <MonthTable day={day} onDay={openDay} onMonth={openMonth} byDay={byDay} summary={summary(month)} past={monthOf(oldest) <= shiftMonth(month, -12)} />
       <DayPanel key={day} day={day} byDay={byDay} worn={worn} {...first.current} onDay={jump} />
     </div>

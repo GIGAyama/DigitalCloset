@@ -126,9 +126,9 @@ export default function SelectBar({ items, onDone }) {
       {asked && !n && <p role="alert" className="text-sm font-bold text-red-700 text-center pb-1.5">先に、服を選んでください</p>}
       {/* 縦のタブレットと横向きのスマホでも、6 つとも見えるように、すき間と文字をつめる。はみ出すと、「手放す」があることに気づけない。
           それでも入りきらないときは横に送る。真ん中に寄せるのに justify-center を使うと、はみ出した左の端へ行けなくなる。 */}
-      <div className="flex justify-between sm:justify-start sm:gap-1 lg:gap-2 short:!gap-0 overflow-x-auto scrollbar-hide sm:[&>:first-child]:ml-auto sm:[&>:last-child]:mr-auto">
+      <div className="flex max-[359px]:-mx-3 justify-between sm:justify-start sm:gap-1 lg:gap-2 short:!gap-0 overflow-x-auto scrollbar-hide sm:[&>:first-child]:ml-auto sm:[&>:last-child]:mr-auto">
         {menu.map(([text, Icon, act]) => (
-          <button key={text} type="button" onClick={() => (n ? act() : setAsked(true))} className="focus-inset shrink-0 min-w-[44px] max-[279px]:min-w-[54px] min-h-[48px] short:min-h-[44px] px-0.5 sm:px-2 lg:px-4 short:sm:!px-1.5 flex flex-col short:flex-row sm:flex-row items-center justify-center gap-1 sm:gap-1.5 short:!gap-1 rounded-xl text-xs sm:text-sm short:!text-xs font-bold text-gray-700 hover:bg-gray-100 active:scale-95 transition">
+          <button key={text} type="button" onClick={() => (n ? act() : setAsked(true))} className="focus-inset shrink-0 min-w-[44px] max-[279px]:min-w-[54px] min-h-[48px] short:min-h-[44px] px-0.5 max-[359px]:px-0 max-[359px]:tracking-tighter sm:px-2 lg:px-4 short:sm:!px-1.5 flex flex-col short:flex-row sm:flex-row items-center justify-center gap-1 sm:gap-1.5 short:!gap-1 rounded-xl text-xs sm:text-sm short:!text-xs font-bold text-gray-700 hover:bg-gray-100 active:scale-95 transition">
             <Icon size={20} className="shrink-0" aria-hidden="true" /><span>{text}</span>
           </button>
         ))}

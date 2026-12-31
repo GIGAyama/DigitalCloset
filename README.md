@@ -103,7 +103,7 @@ src/
     ask.js                  相談の文から、聞かれていること（数・日・金額・場面・前の話の続き）を読む
     care.js                 しみと手入れの答え
     chat.js                 相談の答え
-    advice.js               ストッパー・逆引き・登録内容の文を作る
+    advice.js               「買うか迷う」「写真をまねする」の答えと、登録内容の文を作る
     similarity.js           似た服を探す
     labels.json model.json  種類の見分けに使う数値と、重みのファイルの印
   pwa.js                    Service Worker の登録と更新の案内

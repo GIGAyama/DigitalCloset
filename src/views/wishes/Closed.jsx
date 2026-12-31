@@ -7,6 +7,12 @@ import { useTwice } from '../../ui/press.js';
 
 const STATE = { bought: '買った', skipped: '見送った' };
 
+/** となりの行の、同じボタン。押した行は無くなるので、続けて押せるよう、フォーカスの行き先にする。 */
+const beside = (e) => {
+  const row = e.currentTarget.closest('li');
+  return (row.nextElementSibling || row.previousElementSibling)?.querySelectorAll('button')[[...row.querySelectorAll('button')].indexOf(e.currentTarget)];
+};
+
 /** 決めたもの。ふだんは畳んでおく。気が変わったら、考え中に戻せる。 */
 export function Closed({ list, open, onToggle, onBack, onRemove }) {
   const twice = useTwice();
@@ -29,8 +35,8 @@ export function Closed({ list, open, onToggle, onBack, onRemove }) {
                   <p className="text-xs text-gray-700 mt-0.5">{[STATE[w.state], w.closedAt > 0 && jpDate(ymd(new Date(w.closedAt))), w.price !== null && yen(w.price)].filter(Boolean).join('・')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
-                  <Button size="sm" kind="line" onClick={() => onBack(w)} aria-label={`考え中に戻す（${w.name}）`}>考え中に戻す</Button>
-                  <IconButton label={`消す（${w.name}）`} icon={Trash2} size={18} onClick={() => onRemove(w)} className="text-gray-700 hover:bg-gray-100" />
+                  <Button size="sm" kind="line" onClick={(e) => onBack(w, beside(e))} aria-label={`考え中に戻す（${w.name}）`}>考え中に戻す</Button>
+                  <IconButton label={`消す（${w.name}）`} icon={Trash2} size={18} onClick={(e) => onRemove(w, beside(e))} className="text-gray-700 hover:bg-gray-100" />
                 </div>
               </div>
             </li>

@@ -6,7 +6,7 @@ import { useNav } from '../../nav.jsx';
 import { ItemForm } from '../../ui/ItemForm.jsx';
 import { PhotoViewer } from '../../ui/PhotoViewer.jsx';
 import { AiStatus } from '../../ui/ai.jsx';
-import { Button, Card, Page, Photo } from '../../ui/index.jsx';
+import { Button, Card, Name, Page, Photo } from '../../ui/index.jsx';
 import { PhotoPanel } from './PhotoPanel.jsx';
 import { Steady } from './Steady.jsx';
 import { Words } from './Words.jsx';
@@ -54,7 +54,7 @@ function Twins({ ids }) {
           <li key={i.id}>
             <button type="button" onClick={() => setBig(i)} aria-label={`${i.name}の写真を大きく見る`} className="w-full flex items-center gap-3 text-left rounded-xl hover:bg-gray-50">
               <Photo src={i.imageUrl} className="shrink-0 w-14 h-14 rounded-xl" />
-              <span className="min-w-0 text-sm text-gray-800 line-clamp-2">{i.name}</span>
+              <Name text={i.name} className="min-w-0 text-sm text-gray-800 line-clamp-2" />
             </button>
           </li>
         ))}

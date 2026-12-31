@@ -32,9 +32,9 @@ export default function WishesView() {
   const closed = wishes.filter((w) => w.state !== 'thinking').sort((a, b) => b.closedAt - a.closedAt);
   const sum = saved(wishes);
 
-  // 決めたカードは無くなる。フォーカスが迷子にならないよう、残っている並びの見出しへ移す。
-  const settle = () => setTimeout(() => document.querySelector('[data-top]')?.focus({ preventScroll: true }));
-  const act = async (job) => { if (await job) { setOpen(''); settle(); } };
+  // 決めたカードは無くなる。フォーカスが迷子にならないよう、となり（near）か、残っている並びの見出しへ移す。ぜんぶ無くなったら、はじめのボタンへ。
+  const settle = (near) => setTimeout(() => (near?.isConnected ? near : document.querySelector('[data-top], [data-nav="stopper"]'))?.focus({ preventScroll: true }));
+  const act = async (job, near) => { if (await job) { setOpen(''); settle(near); } };
   const card = (w, more) => (
     <WishCard key={w.id} wish={w} onDecide={(how) => (how === 'buy' ? decide.buy(w) : act(decide[how](w)))} onEdit={() => setForm({ wish: w })} onView={setViewing} {...more} />
   );
@@ -73,7 +73,7 @@ export default function WishesView() {
               </div>
             )}
           </section>
-          {closed.length > 0 && <Closed list={closed} open={done} onToggle={() => setDone(!done)} onBack={(w) => act(decide.wait(w))} onRemove={(w) => act(decide.remove(w))} />}
+          {closed.length > 0 && <Closed list={closed} open={done} onToggle={() => setDone(!done)} onBack={(w, near) => act(decide.wait(w), near)} onRemove={(w, near) => act(decide.remove(w), near)} />}
         </div>
       )}
       {form && <WishForm wish={form.wish} onClose={() => setForm(null)} onRemove={() => { const { wish } = form; setForm(null); act(decide.remove(wish)); }} />}

@@ -1,5 +1,5 @@
 /**
- * 登録する服の説明・買わないストッパー・逆引きコーデの答えを作る。相談の答えは chat.js。
+ * 登録する服の説明と、「買うか迷う」「写真をまねする」の答えを作る。相談の答えは chat.js。
  *
  * ⚠️ ここは文章を自由に作る AI ではない。写真を見た結果と手持ちの服から、
  *    分かったことだけを文にする。分からないことは、分からないと書く。
@@ -98,7 +98,7 @@ export const missingOptions = ({ types, colors: tones }, categories, colors) => 
   return { ...(color && { color }), ...(category && { category }) };
 };
 
-// --- 買わないストッパー -----------------------------------------------------
+// --- 買うか迷う --------------------------------------------------------------
 /** 文の中の値段。「12,000円」「¥12000」「1万2千円」のうち、数字で書いてあるものだけを読む。 */
 export const priceInText = (text = '') => {
   const m = String(text).normalize('NFKC').match(/[¥\\]\s*([\d,]{3,})|([\d,]{3,})\s*円/);
@@ -190,7 +190,7 @@ const sizeList = (list) => {
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([size, n]) => `${size}が${n}着`).join('、');
 };
 
-// --- 逆引きコーデ -----------------------------------------------------------
+// --- 写真をまねする ----------------------------------------------------------
 const bestOf = (look, slots) => {
   const list = Object.entries(look.types).filter(([k]) => slots.includes(TYPES[k].slot)).sort((a, b) => b[1] - a[1]);
   const total = list.reduce((n, [, v]) => n + v, 0);

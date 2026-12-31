@@ -57,7 +57,7 @@ export function IconButton({ label, icon: Icon, size = 20, className, ...rest })
 export function Page({ bar, width = 'max-w-3xl', className, children }) {
   return (
     <div className="min-h-full flex flex-col">
-      <div className={cx('flex-1 w-full mx-auto p-4 sm:p-6 animate-in fade-in', width, className)}>{children}</div>
+      <div className={cx('page-body flex-1 w-full mx-auto p-4 sm:p-6 animate-in fade-in', width, className)}>{children}</div>
       {bar && <div className="action-bar sticky bottom-0 z-20 bg-white border-t border-gray-200"><div className={cx('w-full mx-auto px-4 sm:px-6', width)}>{bar}</div></div>}
     </div>
   );
@@ -180,7 +180,7 @@ export function Photo({ src, alt = '', className, fit = 'cover', width = 400, he
 /**
  * 写真の下などの、せまい所に出す服の名前。「デニムパン／ツ」とならないよう、言葉の切れ目で折り返す。
  * 1 行に入らない長い言葉も、終わりの 2 文字は離さない（「カーディガ／ン」ではなく「カーディ／ガン」）。
- * ⚠️ 押すものの中で使う。字を細かく分けるので、見出しや文に使うと、スマホの読み上げが途中でとぎれることがある（見出しは NameTitle）。
+ * ⚠️ 押すものの中で使う。字を細かく分けるので、見出しや文に使うと、スマホの読み上げが途中でとぎれることがある（見出しは NameTitle、文は NameText）。
  */
 export const Name = ({ text, className }) => (
   <span className={cx('words', className)}>
@@ -193,6 +193,9 @@ export const Name = ({ text, className }) => (
 
 /** 見出しにする名前。細かく分けた字がひと続きに読まれるよう、見出しそのものにも名前を付けておく。 */
 export const NameTitle = ({ as: Tag = 'h3', text, ...rest }) => <Tag aria-label={text} {...rest}><Name text={text} /></Tag>;
+
+/** 文に置く名前。文には名前を付けられないので、細かく分けた字は目で見る分だけにして、読み上げには、ひと続きの字をわたす。 */
+export const NameText = ({ text }) => <><span className="sr-only">{text}</span><span aria-hidden="true"><Name text={text} /></span></>;
 
 /** 選べる服の 1 マス。selected なら印を付ける。色だけに頼らず、印の形でも分かるようにする。 */
 export function ItemTile({ item, selected = false, note, disabled, onClick, className, tabIndex }) {

@@ -5,6 +5,7 @@ import { NavProvider, useNav } from './nav.jsx';
 import { onUpdateAvailable } from './pwa.js';
 import { ReadingProvider } from './reading.jsx';
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
+import { watchFocus } from './ui/follow.js';
 import { Button, Empty, IconButton, Spinner, cx } from './ui/index.jsx';
 import { watchPresses } from './ui/press.js';
 import { useShortcuts } from './ui/shortcuts.js';
@@ -66,6 +67,7 @@ function Shell() {
   const [update, setUpdate] = useState(null);
   useEffect(() => onUpdateAvailable((apply) => setUpdate(() => apply)), []);
   useEffect(watchPresses, []);
+  useEffect(watchFocus, []);
 
   // 手があいたら、ほかの画面も読んでおく。押してから待たせない。
   useEffect(() => {
@@ -148,7 +150,7 @@ function Shell() {
             )}
             {/* 利用規約・プライバシーへの行き先の置き場所。中身は giga-app-links.js が入れる。
                 見せるのは設定の画面だけでも、置き場所はいつも置いておく（あとから現れると入らない）。 */}
-            <p className={name === 'settings' ? 'text-center pb-6' : 'hidden'}>
+            <p className={name === 'settings' ? 'page-end text-center pb-6' : 'hidden'}>
               {/* せまい画面では、行き先が小さな絵だけになる（配布物の決まり）。何の絵かが分かるように、言葉を添える。 */}
               <span aria-hidden="true" className="hidden max-[640px]:[&:has(+_:not(:empty))]:inline text-sm text-gray-600 mr-2">利用規約・プライバシー</span>
               <span data-giga-links data-theme="light" />
