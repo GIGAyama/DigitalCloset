@@ -1,0 +1,4 @@
+{
+  "//": "AI の中継（worker/）を公開した URL。例: https://digital-closet-ai.＜あなたの名前＞.workers.dev 。空のあいだは AI の機能を「準備中」にする。CSP の connect-src もここから作る（vite.config.js）。",
+  "endpoint": ""
+}

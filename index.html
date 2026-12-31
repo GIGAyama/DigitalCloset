@@ -18,7 +18,8 @@
     style-src に 'unsafe-inline' があるのは、React が style 属性で
     幅や高さを渡す箇所があるため。style 属性は 'unsafe-inline' でしか許可できない。
 
-    connect-src は Gemini API の宛先だけを列挙する。
+    connect-src は AI の中継（worker/）の宛先だけを許す。
+    __AI_ORIGIN__ はビルドのときに ai.config.json の URL へ置きかわる。
     ここは利用者が URL を入力する作りではないので、列挙しきれる。
     img-src の data: と blob: は、取り込んだ写真を縮めて data URL にして持つため。
   -->
@@ -28,7 +29,7 @@
     style-src 'self' 'unsafe-inline';
     font-src 'self';
     img-src 'self' data: blob:;
-    connect-src 'self' https://generativelanguage.googleapis.com;
+    connect-src 'self' __AI_ORIGIN__;
     worker-src 'self';
     manifest-src 'self';
     media-src 'self' blob:;

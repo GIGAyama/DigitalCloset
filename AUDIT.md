@@ -183,13 +183,14 @@ Service Worker は本物のサーバーへ取りに行っていました。**
 | 読み込み時の CSP 違反 | ✅ 0件 |
 | **インラインの `<script>` が止まる** | ✅ 実行されなかった |
 | **許していない CDN からの script が止まる** | ✅ 読み込まれなかった |
-| Gemini API の宛先を CSP が止めていない | ✅ CSP 違反は出ていない |
+| AI の中継の宛先を CSP が止めていない | ✅ CSP 違反は出ていない |
+| **許していない宛先への通信が止まる** | ✅ 送られなかった |
 
 `style-src` にだけ `'unsafe-inline'` を入れています。
 React が `style` 属性で幅などを渡す箇所があり、`style` 属性は
 `'unsafe-inline'` でしか許可できないためです。`script-src` は `'self'` のままです。
 
-`connect-src` は `'self'` と `https://generativelanguage.googleapis.com` だけを
+`connect-src` は `'self'` と AI の中継（`ai.config.json` の URL）だけを
 列挙しています。このアプリは利用者が宛先 URL を入力する作りではないので、
 列挙しきれます（列挙できないものを列挙したふりをして締めると、
 動いていた機能が黙って壊れます）。
@@ -253,7 +254,7 @@ React が `style` 属性で幅などを渡す箇所があり、`style` 属性は
 | # | 項目 | 判定 | 実測 |
 |---|---|:--:|---|
 | B1 | CSP（**入れたうえで動作確認済み**） | ✅ | 8/8 項目。インライン・未許可CDNが実際に止まることを確認 |
-| B2 | 秘密情報・IDの直書きなし | ✅ | API キーは利用者が入力し `localStorage` にのみ保存 |
+| B2 | 秘密情報・IDの直書きなし | ✅ | API キーそのものを使わない（AI は `worker/` の中継が Workers AI の binding で呼ぶ） |
 | B3 | OAuthスコープ最小 | — | OAuth を使わない（GAS ではない） |
 | B4 | postMessage の宛先が `*` でない | ✅ | `postMessage` は `sw.js` への `SKIP_WAITING` のみ |
 | B5 | サーバー側5段ガード | — | サーバーを持たない。個人の端末内で完結 |
@@ -371,7 +372,7 @@ E11 は「リリース手順書に書いて人間に覚えさせる」形をや�
 | 測っていないもの | なぜ |
 |---|---|
 | 本番（`gigayama.github.io`）での動作 | 作業環境から到達できない（プロキシ 403）。すべて `dist/` をローカルに配って測った |
-| Gemini API が実際に応答すること | 作業環境から `generativelanguage.googleapis.com` へ出られない。**CSP が止めていないこと**は確認済みだが、API キーを使った往復は未計測 |
+| Workers AI の本物のモデルが応答すること・読み取りの正確さ・応答までの時間 | 作業環境から Cloudflare へ出られない。にせのモデルを使い、画面 → 中継 → 画面の往復と、上限に達したときの案内は確認済み |
 | 実機の Chromebook / iPad / 電子黒板での見え方 | 実機が無い。1366×768 と 320×568 / 375×667 のエミュレーションで測った |
 | iOS のホーム画面でアイコンの四隅が黒くならないこと | 実機が無い。**apple-touch-icon に透明が無いこと**は生成時に画素で確認済み |
 | Android のホーム画面で maskable が正しく切り抜かれること | 実機が無い。**セーフゾーン外の中身 0%** は画素で確認済み |
@@ -394,7 +395,6 @@ E11 は「リリース手順書に書いて人間に覚えさせる」形をや�
 ```
 src/App.jsx            画面の切り替えと共通の state だけ（〜300行）
 src/db.js              IndexedDB（20〜57行目あたり）
-src/gemini.js          Gemini API の呼び出し5種（60〜325行目あたり）
 src/views/ClosetView.jsx  DetailView.jsx  CalendarView.jsx
                        CoordView.jsx  AiStylistView.jsx  StatsView.jsx
                        AddView.jsx  SettingsView.jsx  AIChatView.jsx

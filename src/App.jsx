@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { onUpdateAvailable, isStandalone, isIos } from './pwa.js';
+import { AI_READY, MAX_AI_IMAGES, analyzeImages, askChat, askStylist, askStopper, askReverse } from './ai.js';
 import { 
   Camera, ImagePlus, Settings, X, Download, Upload, 
   ChevronLeft, Trash2, Info, Loader2, Sparkles, 
@@ -58,21 +59,8 @@ const saveCoord = (coord) => dbOp(STORE_COORDS, 'readwrite', store => store.put(
 const deleteCoord = (id) => dbOp(STORE_COORDS, 'readwrite', store => store.delete(id));
 
 // ============================================================================
-// 2. Image Processing & Gemini API Utils
+// 2. Image Processing
 // ============================================================================
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-const LS_KEY_GEMINI_MODEL = 'giga_closet_gemini_model';
-
-const getGeminiModel = () => localStorage.getItem(LS_KEY_GEMINI_MODEL) || DEFAULT_GEMINI_MODEL;
-
-const fetchAvailableGeminiModels = async (apiKey) => {
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-  if (!response.ok) throw new Error(`モデル一覧の取得に失敗しました: ${response.status}`);
-  const data = await response.json();
-  return (data.models || [])
-    .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
-    .map(m => ({ id: m.name.replace('models/', ''), displayName: m.displayName || m.name.replace('models/', '') }));
-};
 const compressImage = (file, maxSide = 800, quality = 0.7) => {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -98,227 +86,6 @@ const compressImage = (file, maxSide = 800, quality = 0.7) => {
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像の読み込みに失敗しました')); };
     img.src = url;
   });
-};
-
-const analyzeImageWithGemini = async (base64DataArray, apiKey, customCategories, customColors) => {
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  // Support both single string and array of base64 images
-  const images = Array.isArray(base64DataArray) ? base64DataArray : [base64DataArray];
-  
-  const categoryDesc = customCategories && customCategories.length > 0 
-    ? `カテゴリ（以下のリストから最も適切なものを1つ選んでください。該当がない場合は「未分類」としてください: ${customCategories.join(', ')}）`
-    : `カテゴリ（トップス, ボトムス, アウター, 靴等）`;
-  const colorDesc = customColors && customColors.length > 0
-    ? `主な色（以下のリストから最も適切なものを1つ選んでください: ${customColors.join(', ')}）`
-    : `主な色`;
-
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      name: { type: "STRING", description: "アイテムの簡潔な名前" },
-      category: { type: "STRING", description: categoryDesc },
-      color: { type: "STRING", description: colorDesc },
-      seasons: { type: "ARRAY", items: { type: "STRING" }, description: "適した季節（春, 夏, 秋, 冬）" },
-      material: { type: "STRING", description: "推測される素材" },
-      brand: { type: "STRING", description: "ブランド名（タグや特徴から推測できる場合。不明な場合は空文字）" },
-      price: { type: "INTEGER", description: "推定価格（円）。画像から推測できない場合は0" },
-      purchaseYear: { type: "STRING", description: "推定購入年（不明な場合は空文字）" },
-      coordinate: { type: "STRING", description: "おすすめのコーディネート" },
-      advice: { type: "STRING", description: "手入れや洗濯の際のアドバイス" }
-    },
-    required: ["name", "category", "color", "seasons", "material", "coordinate", "advice"]
-  };
-
-  const imageParts = images.map(img => ({ inlineData: { mimeType: "image/jpeg", data: img.split(',')[1] } }));
-  const promptText = images.length > 1
-    ? `あなたはプロのスタイリストです。添付された${images.length}枚の画像はすべて同じ衣類アイテムを異なる角度・距離から撮影したものです。すべての画像を総合的に解析し、JSON形式で詳細を抽出してください。タグやブランドロゴが写っている画像がある場合は、それを元にブランド名を特定してください。カテゴリと色は、指定されたリストがある場合は必ずその中から選んでください。`
-    : `あなたはプロのスタイリストです。この衣類画像を解析し、JSON形式で詳細を抽出してください。タグやブランドロゴが見える場合は、ブランド名を特定してください。カテゴリと色は、指定されたリストがある場合は必ずその中から選んでください。`;
-
-  const payload = {
-    contents: [{ parts: [
-      { text: promptText },
-      ...imageParts
-    ]}],
-    generationConfig: { responseMimeType: "application/json", responseSchema: schema }
-  };
-
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error?.message || `API Error: ${response.status}`);
-  }
-  
-  try {
-    const data = await response.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error('解析結果が空です');
-    const parsed = JSON.parse(text);
-    return {
-      name: parsed.name || '名称未設定',
-      category: parsed.category || '未分類',
-      color: parsed.color || '-',
-      seasons: Array.isArray(parsed.seasons) ? parsed.seasons : [],
-      material: parsed.material || '-',
-      brand: parsed.brand || '',
-      price: parsed.price && parsed.price > 0 ? parsed.price : null,
-      purchaseYear: parsed.purchaseYear || '',
-      coordinate: parsed.coordinate || '',
-      advice: parsed.advice || ''
-    };
-  } catch (err) {
-    throw new Error('画像の解析に失敗しました。');
-  }
-};
-
-const askGeminiChat = async (question, imageBase64, chatHistory, items, coords, apiKey) => {
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const wardrobe = items.map(i => `- ${i.name} (${i.category}, ${i.color}, ${i.seasons?.join('/')})`).join('\n');
-  const favCoords = coords.filter(c => c.rating >= 4).map(c => `- ` + c.itemIds.map(id => items.find(i=>i.id===id)?.name).filter(Boolean).join(' と ')).join('\n');
-
-  const systemPrompt = `あなたは私の専属ファッションスタイリストです。以下の情報を参考に、私の質問に回答してください。
-# 指示
-- 質問に対して、具体的かつ簡潔に回答してください。
-- 挨拶や結びの言葉は不要です。
-- 私のワードローブにあるアイテムを組み合わせた提案を積極的に行ってください。
-- 画像が添付された場合は、その画像の内容を踏まえて回答してください。
-
-# 私のワードローブ
-${wardrobe || 'アイテムなし'}
-
-# 私の好きなコーデの傾向 (高評価)
-${favCoords || 'まだありません'}`;
-
-  const contents = chatHistory.map(msg => {
-    const parts = [{ text: msg.text }];
-    if (msg.image) parts.push({ inlineData: { mimeType: "image/jpeg", data: msg.image.split(',')[1] } });
-    return { role: msg.role === 'user' ? 'user' : 'model', parts };
-  });
-
-  const currentParts = [{ text: question }];
-  if (imageBase64) currentParts.push({ inlineData: { mimeType: "image/jpeg", data: imageBase64.split(',')[1] } });
-  contents.push({ role: 'user', parts: currentParts });
-
-  const payload = { systemInstruction: { parts: [{ text: systemPrompt }] }, contents: contents };
-
-  let retryCount = 0;
-  while (retryCount < 3) {
-    try {
-      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!response.ok) throw new Error(`API Error: ${response.status}`);
-      const data = await response.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || '回答を生成できませんでした。';
-    } catch (err) {
-      retryCount++;
-      if (retryCount >= 3) throw err;
-      await new Promise(r => setTimeout(r, 1000 * retryCount));
-    }
-  }
-};
-
-const askGeminiStylist = async (baseItem, requestText, items, apiKey) => {
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const wardrobe = items.map(i => `ID:${i.id}, ${i.name} (${i.category}, ${i.color}, ${i.seasons?.join('/')})`).join('\n');
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      suggestions: {
-        type: "ARRAY",
-        items: {
-          type: "OBJECT",
-          properties: {
-            itemIds: { type: "ARRAY", items: { type: "STRING" }, description: "コーデを構成するアイテムのID配列（基準アイテムIDを含む）" },
-            reason: { type: "STRING", description: "提案理由" }
-          },
-          required: ["itemIds", "reason"]
-        }
-      }
-    },
-    required: ["suggestions"]
-  };
-
-  const prompt = `あなたはプロのファッションスタイリストです。以下の手持ちの服のみを使用し、基準アイテムに合うコーデを最大3つ提案してください。存在しないIDは含めないでください。\n# 今回の要望\n${requestText || '特になし'}\n# 基準アイテム\nID:${baseItem.id}, ${baseItem.name}\n# 手持ちの服\n${wardrobe}`;
-  const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } };
-
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!response.ok) throw new Error(`API Error: ${response.status}`);
-  const data = await response.json();
-  const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{"suggestions":[]}');
-  return parsed.suggestions || [];
-};
-
-const askGeminiStopper = async (imageBase64, items, apiKey) => {
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const wardrobe = items.map(i => `- ${i.name} (${i.category}, ${i.color})`).join('\n');
-  
-  const prompt = `あなたは辛口で優秀なファッションコンサルタントです。
-ユーザーがお店で買おうか迷っている服の画像が添付されています。
-以下の『ユーザーの手持ちの服リスト』を分析し、以下の3点についてアドバイスしてください。
-1. この服を買うメリット（手持ちとどう合うかなど）
-2. 買わない方がいい理由（手持ちの〇〇と似ている、着回しにくいなど、ストッパーとしての客観的な意見）
-3. 最終的な結論（買うべき、見送るべき）
-
-ユーザーの無駄遣いを防ぐため、少しでも懸念があれば「見送るべき」と厳しくアドバイスしてください。
-
-# ユーザーの手持ちの服リスト
-${wardrobe || 'アイテムなし'}`;
-
-  const payload = {
-    contents: [{
-      role: 'user',
-      parts: [
-        { text: prompt },
-        { inlineData: { mimeType: "image/jpeg", data: imageBase64.split(',')[1] } }
-      ]
-    }]
-  };
-
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!response.ok) throw new Error(`API Error: ${response.status}`);
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '判定できませんでした。';
-};
-
-const askGeminiReverseLookup = async (imageBase64, items, apiKey) => {
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const wardrobe = items.map(i => `ID:${i.id}, ${i.name} (${i.category}, ${i.color})`).join('\n');
-  
-  const schema = {
-    type: "OBJECT",
-    properties: {
-      reason: { type: "STRING", description: "提案理由や、元の画像とどう雰囲気を合わせたかの解説" },
-      itemIds: { type: "ARRAY", items: { type: "STRING" }, description: "コーデを構成するアイテムのID配列" }
-    },
-    required: ["reason", "itemIds"]
-  };
-
-  const prompt = `あなたはプロのスタイリストです。
-ユーザーが見つけた理想のコーデ（街角スナップなど）の画像が添付されています。
-以下の『ユーザーの手持ちの服リスト』の中から、この画像のコーデの雰囲気を最もよく再現できるアイテムの組み合わせを提案してください。
-存在しないIDは絶対に含めないでください。最低2つ以上のアイテムを組み合わせてください。
-
-# ユーザーの手持ちの服リスト
-${wardrobe || 'アイテムなし'}`;
-
-  const payload = {
-    contents: [{
-      role: 'user',
-      parts: [
-        { text: prompt },
-        { inlineData: { mimeType: "image/jpeg", data: imageBase64.split(',')[1] } }
-      ]
-    }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: schema }
-  };
-
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!response.ok) throw new Error(`API Error: ${response.status}`);
-  const data = await response.json();
-  return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{"reason":"提案できませんでした。","itemIds":[]}');
 };
 
 // ============================================================================
@@ -410,6 +177,8 @@ function ConfirmModal({ isOpen, title, message, confirmText, cancelText, onConfi
 // ============================================================================
 // 4. Main React Application
 // ============================================================================
+const AI_NOT_READY = 'AIの機能は、いま準備中です';
+
 export default function App() {
   const [items, setItems] = useState([]);
   const [wearLogs, setWearLogs] = useState([]);
@@ -419,7 +188,6 @@ export default function App() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [aiStylistTargetId, setAiStylistTargetId] = useState(null); // AIスタイリストの基準アイテムを保持するState
   
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('giga_closet_api_key') || '');
   const [customCategories, setCustomCategories] = useState(() => {
     const saved = localStorage.getItem('giga_closet_custom_categories');
     return saved ? JSON.parse(saved) : ['トップス', 'ボトムス', 'アウター', '靴', 'バッグ', 'アクセサリー', '帽子', 'その他'];
@@ -428,7 +196,6 @@ export default function App() {
     const saved = localStorage.getItem('giga_closet_custom_colors');
     return saved ? JSON.parse(saved) : ['ホワイト', 'ブラック', 'グレー', 'ネイビー', 'ブルー', 'ブラウン', 'ベージュ', 'レッド', 'グリーン', 'イエロー', 'その他'];
   });
-  const [geminiModel, setGeminiModel] = useState(() => localStorage.getItem(LS_KEY_GEMINI_MODEL) || DEFAULT_GEMINI_MODEL);
 
   const [toast, setToast] = useState({ show: false, message: '', type: 'info' });
   const [isLoading, setIsLoading] = useState(true);
@@ -437,26 +204,34 @@ export default function App() {
 
   useEffect(() => { loadData(); }, []);
 
+  // 利用者が自分のキーを入れていた頃の控えを片づける。
+  // もう使わない秘密の文字列を、端末に残したままにしない。
+  // 「準備中」の版では消さない。代わりが動く前に消すと、取り返しがつかない。
+  useEffect(() => {
+    if (!AI_READY) return;
+    localStorage.removeItem('giga_closet_api_key');
+    localStorage.removeItem('giga_closet_gemini_model');
+  }, []);
+
   // 新しい版の案内を受け取る。切り替えるかどうかは利用者が押して決める（§3-3）。
   useEffect(() => onUpdateAvailable((apply) => setUpdateReady(() => apply)), []);
 
   // Chromebook はメモリ不足でタブを黙って破棄する（§3-5）。
   // このアプリの本体は IndexedDB へ都度書いているので消えないが、
-  // 設定画面で打ちかけの API キーやモデルの選択は state にしか無い。
+  // カテゴリと色の候補は state にも持っている。
   // 画面が閉じられる合図で確定させる。
   // beforeunload ではなく pagehide なのは、iOS Safari が
   // beforeunload を飛ばさないことがあるため。
   useEffect(() => {
     const flush = () => {
       try {
-        localStorage.setItem(LS_KEY_GEMINI_MODEL, geminiModel);
         localStorage.setItem('giga_closet_custom_categories', JSON.stringify(customCategories));
         localStorage.setItem('giga_closet_custom_colors', JSON.stringify(customColors));
       } catch { /* 保存領域がいっぱいでも、画面を閉じる邪魔はしない */ }
     };
     window.addEventListener('pagehide', flush);
     return () => window.removeEventListener('pagehide', flush);
-  }, [geminiModel, customCategories, customColors]);
+  }, [customCategories, customColors]);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -550,7 +325,7 @@ export default function App() {
             <div className="flex items-center gap-1.5">
               <button 
                 onClick={() => {
-                  if (!apiKey) { showToast('設定からAPIキーを登録してください', 'error'); setActiveTab('settings'); return; }
+                  if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
                   setActiveView('chat');
                 }}
                 className="tap-44 p-2.5 rounded-full hover:bg-gray-100 active:bg-gray-200 text-gray-600 transition-all active:scale-95 focus:outline-none"
@@ -578,7 +353,7 @@ export default function App() {
                   items={activeItems} isLoading={isLoading} 
                   onItemClick={(item) => { setSelectedItem(item); setActiveView('detail'); }} 
                   onOpenAiStylist={(id) => {
-                    if (!apiKey) { showToast('設定からAPIキーを登録してください', 'error'); setActiveTab('settings'); return; }
+                    if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
                     setAiStylistTargetId(id);
                     setActiveTab('coord');
                   }}
@@ -586,7 +361,7 @@ export default function App() {
               )}
               {activeTab === 'coord' && (
                 <CoordView 
-                  items={activeItems} coords={coords} setCoords={setCoords} showToast={showToast} apiKey={apiKey} 
+                  items={activeItems} coords={coords} setCoords={setCoords} showToast={showToast}
                   initialAiTargetId={aiStylistTargetId} clearAiTargetId={() => setAiStylistTargetId(null)}
                 />
               )}
@@ -598,8 +373,6 @@ export default function App() {
               )}
               {activeTab === 'settings' && (
                 <SettingsView
-                  apiKey={apiKey} setApiKey={setApiKey}
-                  geminiModel={geminiModel} setGeminiModel={setGeminiModel}
                   customCategories={customCategories} setCustomCategories={setCustomCategories}
                   customColors={customColors} setCustomColors={setCustomColors}
                   showToast={showToast} onDataImported={loadData} onOpenDisposed={() => setActiveView('disposed')}
@@ -630,14 +403,14 @@ export default function App() {
 
           {activeView === 'chat' && (
              <div className="animate-in slide-in-from-bottom-4 fade-in duration-300 h-full">
-               <AIChatView items={activeItems} coords={coords} setCoords={setCoords} apiKey={apiKey} showToast={showToast} />
+               <AIChatView items={activeItems} coords={coords} setCoords={setCoords} showToast={showToast} />
              </div>
           )}
 
           {activeView === 'add' && (
             <div className="animate-in slide-in-from-bottom-4 fade-in duration-300 h-full pb-6">
               <AddView 
-                apiKey={apiKey} customCategories={customCategories} customColors={customColors} showToast={showToast}
+                customCategories={customCategories} customColors={customColors} showToast={showToast}
                 onSuccess={(item) => {
                   setItems(prev => [item, ...prev]);
                   showToast('追加しました', 'success');
@@ -651,7 +424,7 @@ export default function App() {
             <div className="animate-in slide-in-from-right-4 fade-in duration-300 h-full pb-6">
               <DetailView
                 item={selectedItem} items={activeItems} coords={coords} customCategories={customCategories} customColors={customColors} showToast={showToast}
-                wearLogs={wearLogs} apiKey={apiKey}
+                wearLogs={wearLogs}
                 onUpdate={async (updatedItem) => {
                   await saveItem(updatedItem);
                   setItems(items.map(i => i.id === updatedItem.id ? updatedItem : i));
@@ -903,7 +676,7 @@ function ClosetView({ items, isLoading, onItemClick, onOpenAiStylist }) {
 }
 
 // ==================== Detail & Edit View ====================
-function DetailView({ item, items, coords, onUpdate, onDispose, customCategories, customColors, showToast, wearLogs, apiKey }) {
+function DetailView({ item, items, coords, onUpdate, onDispose, customCategories, customColors, showToast, wearLogs }) {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({ ...item });
   const [confirmDispose, setConfirmDispose] = useState(false);
@@ -950,7 +723,7 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
     // Use uploaded AI photos if available, otherwise use the current item image
     const hasAiPhotos = aiAnalysisFiles.length > 0;
     if (!hasAiPhotos && !formData.imageUrl) return;
-    if (!apiKey) { showToast('設定からAPIキーを登録してください', 'error'); return; }
+    if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; }
 
     setIsAiProcessing(true);
     try {
@@ -960,7 +733,7 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
       } else {
         images = [formData.imageUrl];
       }
-      const metadata = await analyzeImageWithGemini(images, apiKey, customCategories, customColors);
+      const metadata = await analyzeImages(images, customCategories, customColors);
       // Update main image if new photos were provided
       if (hasAiPhotos) {
         const mainImage = await compressImage(aiAnalysisFiles[0]);
@@ -1001,10 +774,10 @@ function DetailView({ item, items, coords, onUpdate, onDispose, customCategories
         </div>
 
         {/* AI Re-analysis Section */}
-        {apiKey && (
+        {AI_READY && (
           <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-3xl border border-blue-100 shadow-sm space-y-4">
             <h4 className="font-bold text-blue-900 text-sm flex items-center gap-1.5"><Sparkles size={16} className="text-blue-600"/> AIで情報を再解析</h4>
-            <p className="text-[11px] text-blue-700/70 leading-relaxed">新しい写真を追加するとより正確に解析できます。写真なしの場合は現在の画像で解析します。</p>
+            <p className="text-[11px] text-blue-700/70 leading-relaxed">新しい写真を追加するとより正確に解析できます。写真なしの場合は現在の画像で解析します。押すと、写真がAIに送られます。</p>
 
             {aiAnalysisPreviews.length > 0 && (
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -1334,7 +1107,7 @@ function DisposedView({ items, onRestore, onPermanentDelete, showToast }) {
 }
 
 // ==================== Coord View ====================
-function CoordView({ items, coords, setCoords, showToast, apiKey, initialAiTargetId, clearAiTargetId }) {
+function CoordView({ items, coords, setCoords, showToast, initialAiTargetId, clearAiTargetId }) {
   const [isCreating, setIsCreating] = useState(false);
   const [isAiMode, setIsAiMode] = useState(!!initialAiTargetId);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -1362,7 +1135,7 @@ function CoordView({ items, coords, setCoords, showToast, apiKey, initialAiTarge
     await saveCoord(updated); setCoords(coords.map(c => c.id === coord.id ? updated : c));
   };
 
-  if (isAiMode) return <AiStylistView items={items} coords={coords} setCoords={setCoords} showToast={showToast} apiKey={apiKey} onClose={handleCloseAiMode} initialBaseItemId={initialAiTargetId} />;
+  if (isAiMode) return <AiStylistView items={items} coords={coords} setCoords={setCoords} showToast={showToast} onClose={handleCloseAiMode} initialBaseItemId={initialAiTargetId} />;
 
   if (isCreating) {
     return (
@@ -1394,7 +1167,7 @@ function CoordView({ items, coords, setCoords, showToast, apiKey, initialAiTarge
       <div className="flex justify-between items-center mb-5">
         <h2 className="font-bold text-gray-900">マイコーデ ({coords.length})</h2>
         <div className="flex gap-2">
-          <button onClick={() => { if (!apiKey) { showToast('設定からAPIキーを登録してください', 'error'); return; } setIsAiMode(true); }} className="tap-44 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Sparkles size={14}/>AI提案</button>
+          <button onClick={() => { if (!AI_READY) { showToast(AI_NOT_READY, 'error'); return; } setIsAiMode(true); }} className="tap-44 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Sparkles size={14}/>AI提案</button>
           <button onClick={() => setIsCreating(true)} className="tap-44 text-[11px] font-bold text-white bg-gray-900 hover:bg-gray-800 active:scale-95 px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm"><Plus size={14}/>新規作成</button>
         </div>
       </div>
@@ -1432,7 +1205,7 @@ function CoordView({ items, coords, setCoords, showToast, apiKey, initialAiTarge
 }
 
 // ==================== AI Stylist View ====================
-function AiStylistView({ items, coords, setCoords, showToast, apiKey, onClose, initialBaseItemId }) {
+function AiStylistView({ items, coords, setCoords, showToast, onClose, initialBaseItemId }) {
   const [requestText, setRequestText] = useState('');
   const [baseItemId, setBaseItemId] = useState(initialBaseItemId || null);
   const [suggestions, setSuggestions] = useState([]);
@@ -1447,8 +1220,8 @@ function AiStylistView({ items, coords, setCoords, showToast, apiKey, onClose, i
     setIsLoading(true);
     try {
       const baseItem = items.find(i => i.id === baseItemId);
-      const results = await askGeminiStylist(baseItem, requestText, items, apiKey);
-      const validResults = results.map(s => ({ ...s, itemIds: s.itemIds.filter(id => items.some(i => i.id === id)) })).filter(s => s.itemIds.length >= 2);
+      const results = await askStylist(baseItem, requestText, items);
+      const validResults = results.filter(s => s.itemIds.length >= 2);
       if (validResults.length === 0) showToast('条件に合う提案が見つかりませんでした。', 'error');
       else setSuggestions(validResults);
     } catch (error) { showToast(error.message || 'AIの提案に失敗しました', 'error'); } finally { setIsLoading(false); }
@@ -1648,12 +1421,12 @@ function ItemForm({ formData, onChange, onSeasonsChange, customCategories, custo
   );
 }
 
-function AddView({ apiKey, customCategories, customColors, showToast, onSuccess }) {
+function AddView({ customCategories, customColors, showToast, onSuccess }) {
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [step, setStep] = useState(1); // 1=photo, 2=processing, 3=review
-  const [isManual, setIsManual] = useState(!apiKey);
+  const [isManual, setIsManual] = useState(!AI_READY);
   const [formData, setFormData] = useState({ name: '', category: '', color: '', brand: '', price: '', purchaseYear: '', memo: '', seasons: [], material: '', coordinate: '', advice: '' });
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -1665,7 +1438,7 @@ function AddView({ apiKey, customCategories, customColors, showToast, onSuccess 
     const newPreviews = [...previews, ...selected.map(f => URL.createObjectURL(f))];
     setFiles(newFiles);
     setPreviews(newPreviews);
-    setIsManual(!apiKey);
+    setIsManual(!AI_READY);
     e.target.value = '';
   };
 
@@ -1676,11 +1449,11 @@ function AddView({ apiKey, customCategories, customColors, showToast, onSuccess 
   };
 
   const processImage = async () => {
-    if (files.length === 0 || !apiKey) return;
+    if (files.length === 0 || !AI_READY) return;
     setIsProcessing(true); setStep(2);
     try {
       const compressedImages = await Promise.all(files.map(f => compressImage(f)));
-      const metadata = await analyzeImageWithGemini(compressedImages, apiKey, customCategories, customColors);
+      const metadata = await analyzeImages(compressedImages, customCategories, customColors);
       setFormData({ ...formData, ...metadata, _compressedImages: compressedImages });
       setStep(3);
     } catch (err) { showToast(err.message || 'エラーが発生しました', 'error'); setStep(1); } finally { setIsProcessing(false); }
@@ -1734,7 +1507,7 @@ function AddView({ apiKey, customCategories, customColors, showToast, onSuccess 
                   <span className="text-[11px] font-bold">写真を追加</span>
                 </button>
               </div>
-              <p className="text-[11px] text-gray-500 text-center">タグやブランドロゴの写真も追加すると、AIの解析精度が上がります</p>
+              <p className="text-[11px] text-gray-500 text-center">{AI_READY ? `タグやブランドロゴの写真も足すと、AIの読み取りが正確になります（${MAX_AI_IMAGES}枚まで読み取ります）。「AIで解析」を押すと、写真がAIに送られます` : '1枚目が一覧に出る写真になります'}</p>
 
               {!isManual ? (
                 <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
@@ -1746,7 +1519,7 @@ function AddView({ apiKey, customCategories, customColors, showToast, onSuccess 
                   <h3 className="font-extrabold text-gray-900 border-b border-gray-100 pb-3 text-lg">手動入力</h3>
                   <ItemForm formData={formData} onChange={setFormData} onSeasonsChange={(s) => setFormData({...formData, seasons: s})} customCategories={customCategories} customColors={customColors} idPrefix="add" />
                   <div className="flex gap-3 pt-2">
-                    {apiKey && <button onClick={() => setIsManual(false)} className="flex-1 py-3.5 bg-gray-100 text-gray-700 rounded-xl font-bold active:scale-95 transition-all">戻る</button>}
+                    {AI_READY && <button onClick={() => setIsManual(false)} className="flex-1 py-3.5 bg-gray-100 text-gray-700 rounded-xl font-bold active:scale-95 transition-all">戻る</button>}
                     <button onClick={handleSave} disabled={isProcessing || !formData.name.trim()} className="flex-[2] py-3.5 bg-gray-900 text-white rounded-xl font-bold active:scale-95 disabled:opacity-50 transition-all flex justify-center items-center gap-1.5 shadow-sm"><Save size={18}/> 保存する</button>
                   </div>
                 </div>
@@ -1851,8 +1624,7 @@ function InstallSection() {
   );
 }
 
-function SettingsView({ apiKey, setApiKey, geminiModel, setGeminiModel, customCategories, setCustomCategories, customColors, setCustomColors, showToast, onDataImported, onOpenDisposed }) {
-  const [localKey, setLocalKey] = useState(apiKey);
+function SettingsView({ customCategories, setCustomCategories, customColors, setCustomColors, showToast, onDataImported, onOpenDisposed }) {
   const [isExporting, setIsExporting] = useState(false);
   const [isEditingCategories, setIsEditingCategories] = useState(false);
   const [categoriesText, setCategoriesText] = useState(customCategories.join(', '));
@@ -1860,32 +1632,7 @@ function SettingsView({ apiKey, setApiKey, geminiModel, setGeminiModel, customCa
   const [colorsText, setColorsText] = useState(customColors.join(', '));
   const [confirmImport, setConfirmImport] = useState(false);
   const [importFiles, setImportFiles] = useState(null);
-  const [availableModels, setAvailableModels] = useState([]);
-  const [isLoadingModels, setIsLoadingModels] = useState(false);
   const fileInputRef = useRef(null);
-
-  const handleSaveKey = () => { localStorage.setItem('giga_closet_api_key', localKey); setApiKey(localKey); showToast('保存しました', 'success'); };
-
-  const handleFetchModels = async () => {
-    const key = localKey || apiKey;
-    if (!key) { showToast('APIキーを先に入力してください', 'error'); return; }
-    setIsLoadingModels(true);
-    try {
-      const models = await fetchAvailableGeminiModels(key);
-      setAvailableModels(models);
-      if (models.length === 0) showToast('利用可能なモデルが見つかりません', 'error');
-    } catch (err) {
-      showToast(err.message || 'モデル一覧の取得に失敗しました', 'error');
-    } finally {
-      setIsLoadingModels(false);
-    }
-  };
-
-  const handleSaveModel = (modelId) => {
-    localStorage.setItem(LS_KEY_GEMINI_MODEL, modelId);
-    setGeminiModel(modelId);
-    showToast(`モデルを「${modelId}」に変更しました`, 'success');
-  };
 
   const handleSaveCategories = () => {
     const newCategories = categoriesText.split(',').map(s => s.trim()).filter(Boolean);
@@ -1941,38 +1688,16 @@ function SettingsView({ apiKey, setApiKey, geminiModel, setGeminiModel, customCa
       <InstallSection />
 
       <section className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
-        <h3 className="font-bold mb-3 flex items-center gap-2 text-gray-800"><Settings size={18} className="text-gray-500" aria-hidden="true"/> Gemini APIキー</h3>
-        <input type="password" value={localKey} onChange={(e) => setLocalKey(e.target.value)} placeholder="AIzaSy..." className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl mb-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
-        <button onClick={handleSaveKey} className="w-full py-3.5 bg-gray-900 text-white rounded-xl font-bold text-sm hover:bg-gray-800 active:scale-95 transition-all shadow-sm">保存する</button>
-      </section>
-
-      <section className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
-        <h3 className="font-bold mb-3 flex items-center gap-2 text-gray-800"><Sparkles size={18} className="text-purple-500"/> AIモデル</h3>
-        <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">使用するGeminiモデルを選択できます。「モデル一覧を取得」で最新のモデルを取得してください。</p>
-        <div className="flex items-center gap-2 mb-3">
-          <div className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono text-gray-700 truncate">{geminiModel}</div>
-          <button onClick={handleFetchModels} disabled={isLoadingModels} className="tap-44 shrink-0 px-4 py-3 bg-gray-900 text-white rounded-xl font-bold text-xs active:scale-95 transition-all disabled:opacity-50 shadow-sm flex items-center gap-1.5">
-            {isLoadingModels ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-            取得
-          </button>
-        </div>
-        {availableModels.length > 0 && (
-          <div className="max-h-48 overflow-y-auto space-y-1.5 bg-gray-50 border border-gray-200 rounded-xl p-2">
-            {availableModels.map(m => (
-              <button
-                key={m.id}
-                onClick={() => handleSaveModel(m.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium transition-all active:scale-[0.98] ${
-                  m.id === geminiModel
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white text-gray-700 hover:bg-blue-50 border border-gray-100 shadow-sm'
-                }`}
-              >
-                <span className="font-bold">{m.id}</span>
-                {m.displayName !== m.id && <span className="text-[10px] ml-1.5 opacity-70">({m.displayName})</span>}
-              </button>
-            ))}
-          </div>
+        <h3 className="font-bold mb-3 flex items-center gap-2 text-gray-800"><Sparkles size={18} className="text-purple-500" aria-hidden="true"/> AIの機能について</h3>
+        {AI_READY ? (
+          <ul className="text-xs text-gray-600 leading-relaxed space-y-2 list-disc pl-4">
+            <li>登録も準備もいりません。無料で使えます。</li>
+            <li>AIのボタンを押したときだけ、その写真や質問と、手持ちの服の一覧（名前・カテゴリ・色・季節・好きなコーデ）がAIに送られます。人の顔や名前が写った写真は使わないでください。</li>
+            <li>1日に使える回数は、みんなで分け合っています。使いきった日は、次の朝9時から使えます。</li>
+            <li>AIはまちがえることがあります。内容を確かめてから保存してください。</li>
+          </ul>
+        ) : (
+          <p className="text-xs text-gray-600 leading-relaxed">{AI_NOT_READY}。服の登録や記録は、いつもどおり使えます。</p>
         )}
       </section>
 
@@ -2069,7 +1794,7 @@ function SettingsView({ apiKey, setApiKey, geminiModel, setGeminiModel, customCa
 }
 
 // ==================== AIChat View ====================
-function AIChatView({ items, coords, setCoords, apiKey, showToast }) {
+function AIChatView({ items, coords, setCoords, showToast }) {
   const [messages, setMessages] = useState([{ role: 'model', text: 'こんにちは！あなたの専属スタイリストです。手持ちのアイテムを使ったコーデの提案や、買い足すべきアイテムのアドバイスなど、何でも聞いてください。\n\n「買わないストッパー」や「逆引きコーデ」も下のボタンから使えますよ！' }]);
   const [input, setInput] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
@@ -2098,7 +1823,7 @@ function AIChatView({ items, coords, setCoords, apiKey, showToast }) {
   };
 
   const handleSend = async () => {
-    if ((!input.trim() && !selectedImage) || !apiKey) return;
+    if ((!input.trim() && !selectedImage) || !AI_READY) return;
     if ((chatMode === 'stopper' || chatMode === 'reverse') && !selectedImage) {
       showToast('このモードでは対象となる画像の添付が必須です', 'error');
       return;
@@ -2116,16 +1841,15 @@ function AIChatView({ items, coords, setCoords, apiKey, showToast }) {
 
     try {
       if (chatMode === 'stopper') {
-        const reply = await askGeminiStopper(userMsg.image, items, apiKey);
+        const reply = await askStopper(userMsg.image, input.trim(), items);
         setMessages(prev => [...prev, { role: 'model', text: reply }]);
       } else if (chatMode === 'reverse') {
-        const result = await askGeminiReverseLookup(userMsg.image, items, apiKey);
-        const validItemIds = (result.itemIds || []).filter(id => items.some(i => i.id === id));
-        if (validItemIds.length < 2) throw new Error('手持ちの服では再現が難しかったようです。');
-        setMessages(prev => [...prev, { role: 'model', text: result.reason, itemIds: validItemIds }]);
+        const result = await askReverse(userMsg.image, input.trim(), items);
+        if (result.itemIds.length < 2) throw new Error('手持ちの服では再現が難しかったようです。');
+        setMessages(prev => [...prev, { role: 'model', text: result.reason, itemIds: result.itemIds }]);
       } else {
         const apiHistory = messages.filter((m, i) => i !== 0 && !m.itemIds); 
-        const reply = await askGeminiChat(textToSend, userMsg.image, apiHistory, items, coords, apiKey);
+        const reply = await askChat(textToSend, userMsg.image, apiHistory, items, coords);
         setMessages(prev => [...prev, { role: 'model', text: reply }]);
       }
     } catch (err) { 

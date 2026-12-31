@@ -57,7 +57,7 @@ const CASES = [
   { id: 'B_CSP', file: 'index.html', how: 'frame-ancestors を meta に書く',
     mutate: (s) => s.replace("script-src 'self';", "frame-ancestors 'none';\n    script-src 'self';") },
   { id: 'B_NO_SECRETS', file: 'src/App.jsx', how: 'API キーらしき文字列を直書きする',
-    mutate: (s) => s.replace('const DEFAULT_GEMINI_MODEL', "const LEAKED = 'AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r';\nconst DEFAULT_GEMINI_MODEL") },
+    mutate: (s) => s.replace('const DB_NAME', "const LEAKED = 'AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r';\nconst DB_NAME") },
   { id: 'B_NO_CDN_CODE', file: 'index.html', how: 'ブラウザ内 Babel を CDN から読ませる',
     mutate: (s) => s.replace('</head>', '  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>\n</head>') },
   { id: 'C_NO_POSTMESSAGE_STAR', file: 'src/App.jsx', how: "postMessage の宛先を '*' にする",

@@ -25,6 +25,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # AI の中継（worker/）の受けこたえ。モデルは呼ばない。
+      - name: Test the AI relay
+        run: npm test
+
       - name: Build
         run: npm run build
 

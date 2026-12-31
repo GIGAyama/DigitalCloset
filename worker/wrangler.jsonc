@@ -1,0 +1,28 @@
+{
+  // デジタルワードローブの AI の中継（Cloudflare Workers AI）。
+  // 公開のしかたは worker/README.md。
+  "name": "digital-closet-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+
+  // モデルを動かす口。API キーは要らない（この Worker を持つアカウントで動く）。
+  "ai": { "binding": "AI" },
+
+  // ひとりが続けて押しつづけて、みんなの 1 日ぶんを使いきらないようにする。
+  // 学校は 1 つの IP を大勢で共有するので、あまり小さくしないこと。
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } }
+  ],
+
+  "vars": {
+    // 呼び出してよい画面の場所。カンマ区切り。
+    "ALLOWED_ORIGINS": "https://digitalcloset.giga-school.com",
+    // 無料プランで使え、写真を読めるモデル。廃止の予告が出たらここを替える。
+    "MODEL": "@cf/google/gemma-4-26b-a4b-it"
+  },
+
+  // ⚠️ 記録は取らない。写真と手持ちの服の一覧が通るため、残さないことを
+  //    privacy.html で約束している。true にするなら、先にあちらを直すこと。
+  "observability": { "enabled": false }
+}

@@ -45,9 +45,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Gemini API は決してキャッシュしない。
-  // 古い応答を返すと「昨日と同じ提案しか出ない」ことになるうえ、
-  // API キーの付いた URL をキャッシュに残すことになる。
+  // AI の中継は決してキャッシュしない。
+  // 古い応答を返すと「昨日と同じ提案しか出ない」ことになる。
   if (url.origin !== location.origin) return;
 
   // 画面遷移は network-first。更新をすぐ届け、圏外なら手元の控えを出す
