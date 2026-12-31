@@ -383,7 +383,8 @@ export const explain = (parts, req, liked = new Set(), idle = new Map(), base = 
   const [a, b] = [...pairsOf(main)].sort((x, y) => colorFit(y[0].color, y[1].color) - colorFit(x[0].color, x[1].color))[0] || [];
   if (main.length >= 2 && colors.length === 1) out.push(`${colors[0]}でそろえた、すっきりした組み合わせです。`);
   else if (main.length >= 2 && !bright.length) out.push(`${[...new Set(main.filter((p) => p.slot !== 'shoes' || isNeutral(p.color)).map((p) => p.color))].join('・')}の落ち着いた色でまとめています。`);
-  else if (new Set(bright.map((p) => p.color)).size === 1 && colors.length > 1) out.push(`${q(bright[0])}の${bright[0].color}を主役にして、ほかは${colors.filter((c) => c !== bright[0].color).join('・')}でおさえています。`);
+  // 自分で選んだ「主役の服」がほかにあるときに、別の服を主役と言うと、どちらのことか分からない。
+  else if (new Set(bright.map((p) => p.color)).size === 1 && colors.length > 1) out.push(`${q(bright[0])}の${bright[0].color}${!base || bright[0].id === base ? 'を主役にして' : 'が目を引くように'}、ほかは${colors.filter((c) => c !== bright[0].color).join('・')}でおさえています。`);
   else if (a && colorFit(a.color, b.color) >= 0.9) out.push(`${q(a)}の${a.color}と${q(b)}の${b.color}は、相性のよい色どうしです。`);
 
   const shoe = main.find((p) => p.slot === 'shoes' && !isNeutral(p.color));

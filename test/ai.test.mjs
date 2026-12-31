@@ -213,6 +213,13 @@ test('主役の服の色で、全身をそろえてしまわない', () => {
   assert.ok(suggest({ request: 'グレーのスラックスに合う服は？', items, base: { id: 'g' }, now: WINTER, count: 1 })[0].itemIds.includes('y'));
 });
 
+test('自分で選んだ主役の服がほかにあるときは、別の服を「主役」と言わない', () => {
+  const items = [item('k', 'ネイビーのニット', 'トップス', 'ネイビー'), item('j', 'デニムパンツ', 'ボトムス', 'ブルー')];
+  const reason = (id) => suggest({ request: '', items, base: { id }, now: WINTER, count: 1 })[0].reason;
+  assert.match(reason('k'), /「デニムパンツ」のブルーが目を引くように/);
+  assert.match(reason('j'), /「デニムパンツ」のブルーを主役にして/);
+});
+
 test('冬でも羽織りがあればシャツを選べ、カーディガンの中には着る服を足す', () => {
   const shirt = item('w1', '白いシャツ', 'トップス', 'ホワイト', ['春', '夏', '秋']);
   const pants = item('w2', '黒のスラックス', 'ボトムス', 'ブラック');
