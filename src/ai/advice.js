@@ -39,8 +39,17 @@ export const describe = ({ type = null, color = null, pattern = 'solid', materia
 };
 
 /**
+ * 見立ての種類（TYPES の key）や色を選び直したときの、名前・カテゴリ・色・季節・素材・合わせ方・手入れ。
+ * 素材も書き直す。「ニット」を「シャツ」に選び直したのに、素材に「ニット」が残らないように。商品ページの組成は、見た目からは決めない。
+ */
+export const remake = (seen, { type = seen.types[0]?.key, color = seen.colors[0] }, categories, colors) => ({
+  ...describe({ ...seen, type, color }, categories, colors),
+  ...(TYPES[type] && !seen.page && { material: TYPES[type].material || seen.material }),
+});
+
+/**
  * 写真の見立て。あとで選び直せるよう、2 番目・3 番目の候補も残す。
- *   sure … 種類に自信があるか。0.7 に届かない見立ては、まちがいが多い
+ *   page … 商品ページの画面写真か / sure … 種類に自信があるか。0.7 に届かない見立ては、まちがいが多い
  */
 export const reading = (looks, page = {}) => {
   const [first] = looks;
@@ -58,6 +67,7 @@ export const reading = (looks, page = {}) => {
     colors: [...new Set([page.color, ...(first ? first.colors.map((c) => c.name) : [tone])].filter(Boolean))].slice(0, 3),
     pattern: share > 0.6 ? pattern : 'solid',
     material: mat && MATERIAL_SURE[mat[0]] && mat[1] > MATERIAL_SURE[mat[0]][1] ? MATERIAL_SURE[mat[0]][0] : '',
+    page: Boolean(page.isPage),
     sure: Boolean(named) || (first ? first.types[ranked[0]] >= 0.7 : false),
   };
 };

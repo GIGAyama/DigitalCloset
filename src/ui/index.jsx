@@ -220,7 +220,8 @@ export function Dialog({ open, onClose, title, children, wide = false, sheet = f
     const onKey = (e) => {
       // 窓が重なっているときは、いちばん上の窓だけが受けとる。
       const all = document.querySelectorAll('[aria-modal="true"]');
-      if (all[all.length - 1] !== panel.current || e.isComposing) return;
+      // Mac の Safari は、変換をやめる Esc を、isComposing ではなく keyCode 229 で届ける。
+      if (all[all.length - 1] !== panel.current || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { e.preventDefault(); close.current?.(); return; }
       // 画面の「保存する」と同じように、窓の「記録する」なども、一覧の終わりまで行かずに押せるようにする。
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); panel.current.querySelector('[data-save]')?.click(); return; }

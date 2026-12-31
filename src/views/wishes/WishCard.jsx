@@ -83,7 +83,7 @@ export function WishCard({ wish, due = false, open = due, onToggle, onDecide, on
         <p className="text-xs text-gray-700 mt-1 leading-relaxed">
           {due ? `${ago(ymd(new Date(wish.createdAt)), today)}に入れました` : <><strong className="inline-block mr-2 font-bold text-gray-900">{left > 0 ? `あと${left}日` : 'きょう聞きます'}</strong>{left > 0 && <span className="inline-block">{dayOf(wish.askAt)}に聞きます</span>}</>}
         </p>
-        {wish.note && <p className="text-sm text-gray-900 mt-1 leading-relaxed break-words"><span className="text-xs text-gray-700">ひとこと：</span>{wish.note}</p>}
+        {wish.note && <p className="text-sm text-gray-900 mt-1 leading-relaxed break-words whitespace-pre-wrap line-clamp-5"><span className="text-xs text-gray-700">ひとこと：</span>{wish.note}</p>}
       </div>
       {!due && (
         <button type="button" aria-expanded={open} aria-controls={panel} aria-label={`いま決める${about}`} onClick={() => !twice() && onToggle()} className="w-full min-h-[44px] mt-3 px-2 py-2 rounded-xl flex items-center justify-center gap-1.5 text-sm font-bold bg-white text-gray-700 border border-gray-200 shadow-sm hover:bg-gray-50 transition active:scale-[0.98]">

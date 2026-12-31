@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Archive, BookOpen, CheckCircle2, ClipboardCheck, Download, ExternalLink, Hourglass, Keyboard, PencilLine, Shirt, Sparkles } from 'lucide-react';
 import { useCloset } from '../closet.jsx';
 import { isDue } from '../lib/wishes.js';
-import { useNav } from '../nav.jsx';
+import { useKept, useNav } from '../nav.jsx';
 import { AiStatus, loadAi, useAi } from '../ui/ai.jsx';
 import { Button, Card, Heading, Page } from '../ui/index.jsx';
 import { InstallGuide } from '../ui/InstallGuide.jsx';
@@ -109,11 +109,19 @@ const About = () => (
   </Card>
 );
 
-export default function SettingsView() {
+/** at … 'backup' なら、書き出しと読みこみの所から見せる。上に「ホーム画面に追加する」があると、来たわけの所が画面の外になる。 */
+export default function SettingsView({ at }) {
+  const backup = useRef(null);
+  const [landed, setLanded] = useKept('landed', false);
+  useEffect(() => {
+    if (landed) return;   // 戻ってきたときは、元の場所のまま
+    setLanded(true);
+    if (at === 'backup') backup.current.scrollIntoView({ block: 'start' });
+  }, [at, landed, setLanded]);
   return (
     <Page width="max-w-xl lg:max-w-5xl">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5 lg:items-start max-[279px]:[&_section]:p-3">
-        <div className="grid grid-cols-1 gap-4 lg:gap-5"><InstallGuide /><Backup /><Places /></div>
+        <div className="grid grid-cols-1 gap-4 lg:gap-5"><InstallGuide /><div ref={backup} className="scroll-mt-3"><Backup /></div><Places /></div>
         <div className="grid grid-cols-1 gap-4 lg:gap-5"><Options /><Ai /><Keys /><About /></div>
       </div>
     </Page>

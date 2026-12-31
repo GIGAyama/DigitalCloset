@@ -23,13 +23,13 @@ export function LastYear({ day, worn, onDay }) {
           const more = [...(note?.events || []), feelText(note?.feel)].filter(Boolean).join('・');
           return (
             <li key={date}>
-              <button type="button" data-nav={`year-${date}`} onClick={() => onDay(date)} aria-label={`${jpDate(date, today)}をひらく。${items.length}着${more && `、${more}`}`} className="w-full min-h-[52px] py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-left rounded-xl hover:bg-gray-50">
+              <button type="button" data-nav={`year-${date}`} onClick={() => onDay(date)} aria-label={`${jpDate(date, today)}をひらく。${items.length}着${more && `、${more}`}`} className="w-full min-h-[52px] py-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-left rounded-xl hover:bg-gray-50">
                 <span className="shrink-0 w-[6.75rem]"><Thumbs items={items} className="w-9 h-9" /></span>
-                <span className="flex-1 min-w-[6rem] leading-snug">
+                <span className="flex-1 min-w-[5.5rem] leading-snug">
                   <span className="block text-sm font-medium text-gray-900">{jpDate(date, date)}</span>
                   {more && <span className="block text-xs text-gray-600">{more}</span>}
                 </span>
-                <ChevronRight size={18} className="shrink-0 text-gray-500" aria-hidden="true" />
+                <ChevronRight size={18} className="shrink-0 ml-auto text-gray-500" aria-hidden="true" />
               </button>
             </li>
           );

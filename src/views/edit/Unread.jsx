@@ -23,9 +23,9 @@ export function Unread({ items, done, onSelf }) {
   useEffect(() => { if (document.activeElement === document.body) box.current?.querySelector('button')?.focus({ preventScroll: true }); }, [reading]);
   return (
     <Card className="mb-4 space-y-3">
-      <div className="flex items-center gap-2.5 min-h-[36px]">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-h-[36px]">
         <Icon size={20} className={cx('shrink-0', reading ? 'animate-spin text-blue-700' : 'text-gray-600')} aria-hidden="true" />
-        <h2 className="flex-1 min-w-0 text-sm font-bold text-gray-900 leading-snug">{reading ? `のこり${n}着を読んでいます` : n ? `まだ読んでいない服が${n}着あります` : 'ぜんぶ読み終わりました'}</h2>
+        <h2 className="flex-[1_1_7rem] min-w-0 text-sm font-bold text-gray-900 leading-snug">{reading ? `のこり${n}着を読んでいます` : n ? `まだ読んでいない服が${n}着あります` : 'ぜんぶ読み終わりました'}</h2>
         {reading && <Button size="sm" kind="line" busy={stopping} onClick={press(() => { setStopping(true); pause(); })}>{stopping ? 'とめています' : 'とめる'}</Button>}
       </div>
       <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 py-1">

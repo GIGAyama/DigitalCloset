@@ -11,7 +11,7 @@ import { Button, Chips, Field, IconButton, SeasonToggle, Select, cx, inputClass 
 export { formErrors };
 
 // 種類や色を選び直したときに、いっしょに書き直す欄。自分で直してあるものは変えない。
-const MADE = ['name', 'category', 'color', 'seasons', 'coordinate', 'advice'];
+const MADE = ['name', 'category', 'color', 'seasons', 'material', 'coordinate', 'advice'];
 
 /**
  * 服の情報の、書きかけ。登録と編集で使う。
@@ -121,25 +121,26 @@ function Hint({ form, name }) {
  *    AI が入れたカテゴリを直したいときに、ほかの候補を見られない。
  */
 function Choice({ label, value, options, onChange, placeholder }) {
-  const [free, setFree] = useState(false);
-  const before = useRef('');         // 「自分で入れる」を選ぶ前の値
-  const byKey = useRef(false);       // キーで選ぶ欄に帰るときは、フォーカスもいっしょに帰す
+  const [text, setText] = useState(null);   // 自分で入れている文字。候補から選ぶ欄を出しているときは null
+  const from = useRef({ value: '', at: 0, byKey: false });
   const list = value && !options.includes(value) ? [value, ...options] : options;
-  const open = () => { before.current = value; byKey.current = false; setFree(true); onChange(''); };
-  // 何も書かずに出たら、前の値に戻す。矢印のキーで選んでいて、終わりの「自分で入れる」まで来ただけで消えないように。
-  const close = () => { if (!value.trim()) onChange(before.current); setFree(false); };
+  const open = () => { from.current = { value, at: Date.now(), byKey: false }; setText(''); };
+  // 何か書くまでは、前の値のまま。矢印のキーで選んでいて、終わりの「自分で入れる」まで来ただけで消えないように。
+  const write = (v) => { setText(v); onChange(v.trim() ? v : from.current.value); };
+  // iPhone では、候補の窓が閉じるときに、出したばかりの欄からフォーカスだけが外れることがある（行き先は無い）。
+  const onBlur = (e) => { if (text.trim() || e.relatedTarget || Date.now() - from.current.at > 600) setText(null); };
   const onKeyDown = (e) => {
-    if (e.nativeEvent.isComposing || !(e.key === 'Escape' || (!value.trim() && (e.key === 'ArrowUp' || e.key === 'Enter')))) return;
-    if (e.key !== 'Enter') e.preventDefault();   // Ctrl+Enter（保存）は、このあとで受けとる所がある
-    byKey.current = true;
-    close();
+    if (e.nativeEvent.isComposing || e.keyCode === 229 || !(e.key === 'Escape' || (e.key === 'ArrowUp' && !text.trim()))) return;
+    e.preventDefault();
+    from.current.byKey = true;   // 選ぶ欄へ、フォーカスもいっしょに帰す
+    setText(null);
   };
   return (
     <Field label={label}>
-      {free
-        ? <input autoFocus value={value} onChange={(e) => onChange(e.target.value)} onBlur={close} onKeyDown={onKeyDown} className={inputClass} placeholder={placeholder} />
+      {text !== null
+        ? <input autoFocus value={text} onChange={(e) => write(e.target.value)} onBlur={onBlur} onKeyDown={onKeyDown} className={inputClass} placeholder={placeholder} />
         : (
-          <Select autoFocus={byKey.current} value={value} onChange={(e) => { if (e.target.value === '\n') open(); else onChange(e.target.value); }}>
+          <Select autoFocus={from.current.byKey} value={value} onChange={(e) => { if (e.target.value === '\n') open(); else onChange(e.target.value); }}>
             <option value="">選ぶ</option>
             {list.map((o) => <option key={o} value={o}>{o}</option>)}
             <option value={'\n'}>自分で入れる…</option>

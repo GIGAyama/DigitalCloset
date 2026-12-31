@@ -108,7 +108,9 @@ export const backTo = (old, next) => {
     .filter((k) => k !== 'updatedAt' && JSON.stringify(old[k]) !== JSON.stringify(next[k]));
   return (now) => {
     const back = { ...now };
-    for (const k of changed) if (k in old) back[k] = old[k]; else delete back[k];
+    // そのあとに直していなければ、直した日時も戻す。残すと、同じファイルを読みこみなおしたとき、どちらが新しいか分からなくなる。
+    const keys = now.updatedAt === next.updatedAt ? [...changed, 'updatedAt'] : changed;
+    for (const k of keys) if (k in old) back[k] = old[k]; else delete back[k];
     return back;
   };
 };

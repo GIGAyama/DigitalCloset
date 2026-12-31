@@ -18,7 +18,7 @@ export function Welcome() {
   const [kept] = useState(recallCount);
   const guide = useRef(null);
   const add = () => go({ view: 'add' });
-  const settings = () => go({ tab: 'settings', view: 'main' });
+  const settings = () => go({ tab: 'settings', view: 'main', at: 'backup' });
 
   if (disposed.length) {
     return (
@@ -73,10 +73,11 @@ export function Welcome() {
 
 /** 服がまだ少ないとき、一覧の下に出す。1 着登録しただけでは、次に何をするとよいか分からないので。 */
 export function AddMore() {
+  const { active } = useCloset();
   const { go } = useNav();
   return (
     <div className="mt-5 text-center">
-      <p className="text-sm text-gray-700 leading-relaxed mb-3 [text-wrap:balance]">服がふえると、AIがコーデを選べるようになります。写真は、何枚でもまとめて選べます。</p>
+      <p className="text-sm text-gray-700 leading-relaxed mb-3 [text-wrap:balance]">{active.length < 2 ? '服が2着あると、AIがコーデを選べます。' : '服がふえるほど、AIが選べるコーデもふえます。'}写真は、何枚でもまとめて選べます。</p>
       <Button kind="tint" icon={Plus} data-nav="more" onClick={() => go({ view: 'add' })}>続けて服を登録する</Button>
     </div>
   );

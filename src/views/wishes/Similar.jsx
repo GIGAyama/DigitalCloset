@@ -19,13 +19,13 @@ export function Similar({ items, nav }) {
       {items.map((i) => (
         <li key={i.id}>
           <button type="button" data-nav={`${nav}-${i.id}`} onClick={() => go({ view: 'detail', id: i.id })}
-            className="w-full flex items-center gap-3 p-2 pr-3 text-left rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 transition active:scale-[0.98]">
+            className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-2 pr-3 text-left rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 transition active:scale-[0.98]">
             <Photo src={i.imageUrl} className="shrink-0 w-14 h-14 rounded-xl" />
-            <span className="flex-1 min-w-0">
+            <span className="flex-[1_1_7rem] min-w-0">
               <span className="block text-sm font-bold text-gray-900 leading-snug">{i.name}</span>
               <span className="block text-xs text-gray-700 mt-0.5">{worn(i)}</span>
             </span>
-            <ChevronRight size={18} className="shrink-0 text-gray-600" aria-hidden="true" />
+            <ChevronRight size={18} className="shrink-0 ml-auto text-gray-600 max-[279px]:hidden" aria-hidden="true" />
           </button>
         </li>
       ))}

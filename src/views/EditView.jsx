@@ -120,7 +120,7 @@ function Editor({ item, extra, lost, focus }) {
 
   return (
     <Page width="max-w-5xl" bar={(
-      <div className="flex gap-3 md:justify-end">
+      <div className="flex flex-wrap gap-3 md:justify-end">
         <Button className="flex-1 whitespace-nowrap max-[280px]:!px-2 md:flex-none md:w-40" onClick={() => back()}>やめる</Button>
         <Button kind="main" icon={Save} busy={busy} data-save onClick={save} className="flex-[2] whitespace-nowrap max-[280px]:!px-2 max-[280px]:[&>svg]:hidden md:flex-none md:w-72">保存する</Button>
       </div>

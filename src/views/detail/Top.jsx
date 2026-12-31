@@ -41,18 +41,19 @@ function Marks({ item }) {
   );
 }
 
-/** AI が読んだままの服・まだ読んでいない服の案内。 */
+/** まとめて登録したままの服の案内。AI が読んだままの服・まだ読んでいない服・自分で入れると決めて、まだ入れていない服。 */
 function Unchecked({ item, act }) {
   const { patchItem } = useCloset();
   const { go } = useNav();
   const { now } = useReading();
   const edit = () => go({ view: 'edit', id: item.id });
-  const check = item.todo === 'check';
+  const check = item.todo === 'check' && item.category !== '';
+  const text = check ? 'AIが読みとったままです' : item.todo === 'check' ? '名前や色が、まだ入っていません' : now === item.id ? 'AIが読みとっています' : 'AIの読みとり待ちです';
   return (
     <div className={cx('flex items-start gap-2 mt-3 short:mt-2 p-3 rounded-2xl bg-blue-50 text-blue-900', slim)}>
       <Sparkles size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
       <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
-        <p className="flex-[1_1_11rem] text-sm font-bold leading-relaxed">{check ? 'AIが読みとったままです' : now === item.id ? 'AIが読みとっています' : 'AIの読みとり待ちです'}</p>
+        <p className="flex-[1_1_11rem] text-sm font-bold leading-relaxed">{text}</p>
         <div className="flex flex-wrap gap-2">
           {check && <Button size="sm" kind="blue" icon={Check} className={slim} onClick={() => act(() => patchItem(item.id, { todo: '' }), '[data-name]')}>これでよい</Button>}
           <Button size="sm" kind="line" icon={Pencil} data-nav="fix" className={slim} onClick={edit}>{check ? '直す' : '自分で入れる'}</Button>

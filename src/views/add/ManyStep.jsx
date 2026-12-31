@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { yearOf } from '../../lib/date.js';
 import { presetYear } from '../../lib/items.js';
@@ -18,6 +18,15 @@ export function ManyStep({ list, input, busy, onRemove, onAgain, onSave }) {
   const [read, setRead] = useState(true);
   const [big, setBig] = useState('');
   const close = useCallback(() => setBig(''), []);
+  // 押した × は写真ごと消える。キーボードの居場所を、次の写真の × へ移す。
+  const grid = useRef(null);
+  const gone = useRef(-1);
+  useEffect(() => {
+    if (gone.current < 0) return;
+    const all = grid.current.querySelectorAll('[data-off]');
+    all[Math.min(gone.current, all.length - 1)]?.focus({ preventScroll: true });
+    gone.current = -1;
+  }, [list]);
   const years = Array.from({ length: YEARS }, (_, n) => String(Number(yearOf()) - n));
   const n = list.length;
   return (
@@ -38,11 +47,11 @@ export function ManyStep({ list, input, busy, onRemove, onAgain, onSave }) {
           </Select>
         </Field>
       </Card>
-      <ul className="tile-grid-sm" aria-label={`登録する写真${n}枚`}>
+      <ul ref={grid} className="tile-grid-sm" aria-label={`登録する写真${n}枚`}>
         {list.map((p, k) => (
           <li key={p.id} className="relative">
             <button type="button" onClick={() => setBig(p.image)} aria-label={`${k + 1}枚目の写真を大きく見る`} className="block w-full rounded-2xl overflow-hidden"><Photo src={p.image} className="aspect-square w-full" /></button>
-            <button type="button" onClick={() => onRemove(p)} aria-label={`${k + 1}枚目の写真を外す`} className="tap-44 absolute top-1.5 right-1.5 w-8 h-8 rounded-full bg-gray-900 text-white border border-white flex items-center justify-center"><X size={18} aria-hidden="true" /></button>
+            <button type="button" data-off onClick={() => { gone.current = k; onRemove(p); }} aria-label={`${k + 1}枚目の写真を外す`} className="tap-44 absolute top-1.5 right-1.5 w-8 h-8 rounded-full bg-gray-900 text-white border border-white flex items-center justify-center"><X size={18} aria-hidden="true" /></button>
           </li>
         ))}
         <li>

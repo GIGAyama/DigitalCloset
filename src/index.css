@@ -131,6 +131,8 @@ main:has(.action-bar) { scroll-padding-bottom: 6rem; }
     outline: 3px solid #1d4ed8;
     outline-offset: 2px;
   }
+  /* 知らせの帯は、緑・赤・灰の地に白い字。青い枠は見えない。 */
+  .toast-area :focus-visible { outline-color: #fff; }
 }
 /* 画面の端や、はみ出しを切っている箱の中のボタン。外側に出すと、枠が切れて見えない。 */
 @layer components {

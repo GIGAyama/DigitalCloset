@@ -30,7 +30,7 @@ function Rename({ name, count, list, onSave, onCancel }) {
     if (!next) { setWrong('名前を入れてください'); form.current.querySelector('input').focus(); } else if (next === name) onCancel(); else onSave(next);
   };
   // Esc でやめるのは、この行だけ。窓ごと閉じると、どこを直していたのか分からなくなる。
-  const onKeyDown = (e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); onCancel(); } };
+  const onKeyDown = (e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.stopPropagation(); onCancel(); } };
   return (
     <form ref={form} className="flex-1 min-w-0 py-2 pr-3" onSubmit={submit} onKeyDown={onKeyDown}>
       <Field label={`「${name}」の新しい名前`} error={wrong}

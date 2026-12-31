@@ -154,7 +154,7 @@ function Shelf() {
   const onTop = Boolean(first) && first === list[0].id;
   useEffect(() => {
     if (onTop) head.current.scrollIntoView({ block: 'nearest' });
-    if (first) tiles.current.show(first);
+    else if (first) tiles.current.show(first);
   }, [first, onTop]);
 
   // 選ぶのを終えると、押したボタンごと帯が消える。フォーカスを、はじめに押した所へ返す。

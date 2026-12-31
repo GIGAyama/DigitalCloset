@@ -11,12 +11,13 @@ import { look, lookAtItems, pruneLooks, readLooks, readText } from './ai/vision.
 import { readPage } from './ai/page.js';
 import { cropPhoto, findPhoto } from './ai/crop.js';
 import { similarity } from './ai/similarity.js';
-import { candidates, describe, judgePurchase, missingOptions, reading, recreate, toMetadata } from './ai/advice.js';
+import { candidates, judgePurchase, missingOptions, reading, recreate, toMetadata } from './ai/advice.js';
 import { answer } from './ai/chat.js';
 import { suggest } from './ai/style.js';
 import { TYPES } from './ai/catalog.js';
 
 export { cancelAi, isAiReady, onAiProgress, prepareAi } from './ai/vision.js';
+export { remake } from './ai/advice.js';
 export { EXAMPLES, GREETING } from './ai/chat.js';
 export { lookAhead, saveLook } from './ai/vision.js';
 
@@ -87,9 +88,6 @@ const guess = (seen, categories, colors) => ({ seen: { ...seen, types: seen.type
  * 控えから作るので、待ち時間は無い。まだ調べていない服は入らない。
  */
 export const guessesOf = async (items, categories, colors) => new Map([...await readLooks(items)].map(([id, l]) => [id, guess(reading([l]), categories, colors)]));
-
-/** 見立ての種類（TYPES の key）や色を選び直したときの、名前・カテゴリ・色・季節・合わせ方・手入れ。 */
-export const remake = (seen, { type = seen.types[0]?.key, color = seen.colors[0] }, categories, colors) => describe({ ...seen, type, color }, categories, colors);
 
 /**
  * いま登録しようとしている服と、よく似た手持ち（服の ID の並び）。2 重に登録するのを防ぐ。

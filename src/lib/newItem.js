@@ -115,5 +115,5 @@ export const firstState = (draft, wish) => {
 };
 
 // --- まとめて登録 ------------------------------------------------------------
-/** 1 枚を 1 着として登録する形。read なら、あとで AI に読んでもらう印を付ける。 */
-export const toItems = (photos, { year = presetYear(''), read = true } = {}) => photos.map((p) => ({ imageUrl: p.image, purchaseYear: year, ...(read && { todo: 'read' }) }));
+/** 1 枚を 1 着として登録する形。read なら、あとで AI に読んでもらう印を付ける。頼まないなら、自分で入れる画面（登録した服を確かめる）に並べる。 */
+export const toItems = (photos, { year = presetYear(''), read = true } = {}) => photos.map((p) => ({ imageUrl: p.image, purchaseYear: year, todo: read ? 'read' : 'check' }));

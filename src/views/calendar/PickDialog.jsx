@@ -39,8 +39,8 @@ export function PickDialog({ day, plan, chosen, onChoose, done, sets, onRecord, 
             })}
           </div>
         )}
-        {/* 並びはこちらで決めてあるので、並べかえの名前は渡さない。 */}
-        <ItemPicker items={items} sort="" selected={chosen} onToggle={toggle} done={done} doneNote={plan ? '予定ずみ' : '記録ずみ'} />
+        {/* 並びはこちらで決めてあるので、並べかえの名前は渡さない。--pad は、窓の余白（index.jsx の Dialog）。 */}
+        <ItemPicker items={items} stick="bg-white" className="[--pad:1rem] sm:[--pad:1.25rem]" sort="" selected={chosen} onToggle={toggle} done={done} doneNote={plan ? '予定ずみ' : '記録ずみ'} />
       </NeedItems>
     </Dialog>
   );

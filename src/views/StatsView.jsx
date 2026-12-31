@@ -47,7 +47,7 @@ function Facts({ s }) {
   return (
     // 2 列。文字を大きくしていて数が入らないときは、1 列になる。
     <dl className="flex-1 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,calc(50%-0.375rem))),1fr))] xl:grid-cols-4">
-      <Fact label="いま持っている服" value={active.length} unit="着" note={`いまの季節の服は${s.wearable}着`} />
+      <Fact label="いま持っている服" value={active.length} unit="着" note={`いまの季節に着られる服は${s.wearable}着`} />
       <Fact label="これまでに使った金額" value={s.money.count ? yen(s.money.total) : null} note={s.money.count ? <>値段の分かる{s.money.count}着の合計{disposed.length > 0 && <span className="inline-block">（手放した服も）</span>}</> : '服に値段を入れると出ます'} />
       <Fact label="今月着た日数" value={s.thisMonth} unit="日" note={s.lastMonth > 0 && `先月は${s.lastMonth}日`} />
       <Fact label="1回あたりの金額" value={s.middle === null ? null : yen(s.middle)} note={s.middle === null ? `値段を入れた服を、${MIN_WORN}着以上着ると出ます` : `${s.costs.length}着の真ん中の値`} />

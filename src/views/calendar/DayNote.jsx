@@ -53,7 +53,7 @@ export function DayNote({ day, plan, here, worn, onUse, onDay }) {
   const note = noteOf(day) || { events: [], feel: '', memo: '' };
   const [events, setEvents] = useQuickSave(note.events, (v) => setNote(day, { events: v }));
   const [feel, setFeel] = useQuickSave(note.feel, (v) => setNote(day, { feel: v }));
-  const memo = useTypedSave(note.memo, (v) => setNote(day, { memo: v }));
+  const memo = useTypedSave(`memo_${day}`, note.memo, (v) => setNote(day, { memo: v }));
   // 並びは、開いたときのままにする。押すたびに多い順へ並べ直すと、次に押すボタンが動いてしまう。
   const [choices, setChoices] = useState(() => [...new Set([...eventChoices(notes).slice(0, CHOICES), ...note.events])]);
   const [writing, setWriting] = useState(false);

@@ -51,7 +51,7 @@ export function CoordCard({ coord }) {
       <WornLine ids={coord.itemIds} className="my-3" />
       <div className="flex flex-wrap gap-2 mt-auto" onClickCapture={shield}>
         {worn ? <Button icon={Check} disabled className={SLIM}>きょう着ました</Button>
-          : ids.length > 0 && <Button kind="tint" icon={Shirt} className={SLIM} onClick={wearIt}>きょう着る</Button>}
+          : ids.length > 0 && <Button kind="tint" icon={Shirt} className={SLIM} aria-label={`「${name}」をきょう着る`} onClick={wearIt}>きょう着る</Button>}
         <Button icon={Pencil} className={SLIM} data-nav={`coord-${coord.id}`} aria-label={`「${name}」を直す`} onClick={() => go({ view: 'coordEdit', id: coord.id })}>直す</Button>
         <Button icon={Trash2} className={SLIM} aria-label={`「${name}」を消す`} onClick={remove}>消す</Button>
       </div>

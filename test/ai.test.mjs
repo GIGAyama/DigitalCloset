@@ -6,7 +6,7 @@ import { TYPES, PATTERNS, pickUserCategory, typeInText, typesInText } from '../s
 import { canonicalColor, colorShares, colorsInText, pickUserColor, rankColors } from '../src/ai/color.js';
 import { findGarment, findRect } from '../src/ai/crop.js';
 import { buildOutfits, explain, profile, readAs, readRequest, suggest } from '../src/ai/style.js';
-import { candidates, describe, judgePurchase, missingOptions, priceInText, reading, recreate, toMetadata } from '../src/ai/advice.js';
+import { candidates, describe, judgePurchase, missingOptions, priceInText, reading, remake, recreate, toMetadata } from '../src/ai/advice.js';
 import { answer } from '../src/ai/chat.js';
 import { tidyItem, wearStats } from '../src/lib/items.js';
 import { tidyNote } from '../src/lib/days.js';
@@ -125,6 +125,13 @@ test('見立てを選び直すと、名前・カテゴリ・季節・手入れ�
   assert.deepEqual([knit.name, knit.category, knit.color, knit.seasons], ['ネイビーのストライプニット', 'トップス', 'ネイビー', ['秋', '冬']]);
   assert.match(knit.advice, /平らに/);
   assert.equal(reading([{ ...seen('shirt', '水色'), types: { shirt: 0.5, blouse: 0.4 } }]).sure, false, '自信が無いときは、確かめてもらう');
+});
+
+test('種類を選び直すと、見た目から入れた素材も変わる。商品ページの組成は、決めつけない', () => {
+  const r = reading([seen('knit', 'ネイビー')]);
+  assert.equal(remake(r, { type: 'knit' }, CATS, COLS).material, toMetadata([seen('knit', 'ネイビー')], CATS, COLS).material);
+  assert.equal(remake(r, { type: 'shirt' }, CATS, COLS).material, '', '「ニット」が残らない');
+  assert.equal('material' in remake(reading([seen('knit', 'ネイビー')], { isPage: true }), { type: 'shirt' }, CATS, COLS), false);
 });
 
 test('基準の服を必ず含み、2着以上で、同じ場所の服を重ねない', () => {

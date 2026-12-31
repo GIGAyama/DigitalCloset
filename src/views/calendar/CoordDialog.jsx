@@ -3,6 +3,7 @@ import { Layers, Plus, Star } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { useNav } from '../../nav.jsx';
 import { coordOrder, dressed } from '../../lib/calendar.js';
+import { coordName, wearable } from '../../lib/coords.js';
 import { Button, Dialog, Empty, cx } from '../../ui/index.jsx';
 import { Thumb } from './parts.jsx';
 import { wearTitle } from './PickDialog.jsx';
@@ -12,13 +13,15 @@ export function CoordDialog({ day, plan, done, onRecord, onClose }) {
   const { today, coords, byId } = useCloset();
   const { go } = useNav();
   const [busy, setBusy] = useState('');
-  const list = useMemo(() => coordOrder(coords.filter((c) => !c.hidden), byId, day), [coords, byId, day]);
+  const saved = useMemo(() => coords.filter((c) => !c.hidden), [coords]);
+  // 手放した服だけのコーデは、入れられないので出さない。
+  const list = useMemo(() => coordOrder(saved.filter((c) => wearable(c.itemIds, byId).length), byId, day), [saved, byId, day]);
   const use = async (c, ids) => { setBusy(c.id); if (!(await onRecord(ids))) setBusy(''); };
   return (
     <Dialog open sheet onClose={onClose} title={wearTitle(day, today)}>
       {list.length === 0
         ? (
-          <Empty icon={Layers} title="保存したコーデは、まだありません" text="コーデを保存しておくと、1回押すだけで着た服を記録できます。">
+          <Empty icon={Layers} title={saved.length ? 'いま着られるコーデは、ありません' : '保存したコーデは、まだありません'} text="コーデを保存しておくと、1回押すだけで着た服を記録できます。">
             <Button kind="main" icon={Plus} data-nav="new-coord" onClick={() => go({ view: 'coordEdit' })}>コーデを作る</Button>
           </Empty>
         )
@@ -29,7 +32,7 @@ export function CoordDialog({ day, plan, done, onRecord, onClose }) {
               {list.map((c) => {
                 const items = dressed(c.itemIds, byId);
                 const ids = items.filter((i) => !i.disposedAt && !done.includes(i.id)).map((i) => i.id);
-                const name = c.name || items.slice(0, 2).map((i) => i.name).join('・');
+                const name = coordName(c, byId);
                 const away = items.filter((i) => i.disposedAt).length;
                 return (
                   <li key={c.id}>

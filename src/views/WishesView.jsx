@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Hourglass, PiggyBank, Plus, Scale } from 'lucide-react';
 import { useCloset } from '../closet.jsx';
 import { yen } from '../lib/items.js';
@@ -24,7 +24,6 @@ export default function WishesView() {
   const [form, setForm] = useState(null);            // 足す・直す窓。{ wish }。足すときの wish は null
   const [viewing, setViewing] = useState(null);
   const closeView = useCallback(() => setViewing(null), []);
-  const drafts = useRef(new Map());
   // この画面に貼りつけた写真・落とした写真は、考え中のものとして足す。
   useInbox((files) => { leave(files); setForm({ wish: null }); });
 
@@ -77,7 +76,7 @@ export default function WishesView() {
           {closed.length > 0 && <Closed list={closed} open={done} onToggle={() => setDone(!done)} onBack={(w) => act(decide.wait(w))} onRemove={(w) => act(decide.remove(w))} />}
         </div>
       )}
-      {form && <WishForm wish={form.wish} memory={drafts.current} onClose={() => setForm(null)} onRemove={() => { const { wish } = form; setForm(null); act(decide.remove(wish)); }} />}
+      {form && <WishForm wish={form.wish} onClose={() => setForm(null)} onRemove={() => { const { wish } = form; setForm(null); act(decide.remove(wish)); }} />}
       <PhotoViewer src={viewing?.src} alt={viewing?.alt || ''} onClose={closeView} />
     </Page>
   );

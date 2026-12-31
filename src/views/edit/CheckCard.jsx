@@ -30,7 +30,9 @@ export const CheckCard = memo(function CheckCard({ item, card, on }) {
   const types = guess && row('種類', guess.seen.types.map((t) => [t.key, t.name]), guess.type, (type) => on.choose(id, { type }));
   const tones = guess && row('色', guess.seen.colors.map((c) => [c, c]), guess.color, (color) => on.choose(id, { color }));
   const more = guess ? [['colors', '色', guess.add.color, colors], ['categories', 'カテゴリ', guess.add.category, categories]].filter(([, , add, list]) => add && !list.includes(add)) : [];
-  const doubt = isDoubtful(item, card);
+  const doubt = isDoubtful(card);
+  // 選んだら、次にすることに変える。どの文も 1 行に収まる長さにして、下のボタンを動かさない。
+  const ask = types || tones ? ['はっきり分かりませんでした。', '近いものを選んでください'] : [value.category && value.color ? '「これでよい」を押してください' : 'カテゴリと色を選んでください'];
   return (
     // 横向きのスマホでは、左に登録する中身、右に AI の見立てとボタンを並べる。縦につなぐと、「これでよい」までが遠い。
     <Card as="li" data-check={id} aria-label={name} className="scroll-my-4 grid grid-cols-1 gap-3 short:grid-cols-2 short:gap-4 short:p-4">
@@ -73,7 +75,7 @@ export const CheckCard = memo(function CheckCard({ item, card, on }) {
             {doubt && (
               <p className="flex items-start gap-1.5 text-xs font-bold text-blue-900 leading-relaxed">
                 <CircleHelp size={16} className="shrink-0 mt-px" aria-hidden="true" />
-                <span className="min-w-0">{(types || tones ? ['はっきり分かりませんでした。', '近いものを選んでください'] : ['カテゴリと色を選んでください']).map((t) => <span key={t} className="inline-block max-w-full">{t}</span>)}</span>
+                <span className="min-w-0">{ask.map((t) => <span key={t} className="inline-block max-w-full">{t}</span>)}</span>
               </p>
             )}
             {types}

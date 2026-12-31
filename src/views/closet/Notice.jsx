@@ -20,12 +20,12 @@ const PIECE = /（[^）]*）|[^。、（]+[。、]?|./g;
 export function Notice() {
   const { active, items, wishes, today } = useCloset();
   const { go } = useNav();
-  const { state, left, error, start, pause } = useReading();
+  const { state, left, error, pause } = useReading();
   const [stopping, setStopping] = useState(false);
   useEffect(() => { if (state !== 'reading') setStopping(false); }, [state]);
   const [last] = useState(lastBackup);
   const [later, setLater] = useState(() => recall(LATER));
-  const checks = active.filter((i) => i.todo === 'check').length;
+  const checks = active.filter((i) => i.todo === 'check');
   const due = wishes.filter((w) => isDue(w));
 
   const pick = () => {
@@ -35,15 +35,21 @@ export function Notice() {
         : { icon: Loader2, spin: true, text: `AIが写真を読んでいます。のこり${left}着`, quiet: 'AIが写真を読んでいます', label: 'とめる', kind: 'line', run: () => { setStopping(true); pause(); } };
     }
     // うまくいかなかったわけは長いので、終わりのかっこ書きは画面では省く。
-    if (left) return { icon: Sparkles, text: error.replace(/（[^）]*）$/, '') || `AIがまだ読んでいない服が${left}着あります`, quiet: error, label: '続きを読む', run: start };
-    if (checks) return { icon: ClipboardCheck, text: `読みとりが終わりました。${checks}着を確かめてください`, label: '確かめる', nav: 'check', run: () => go({ view: 'check' }) };
+    // AI に頼みたくない人もいる。行き先の画面で、AI に読んでもらうか、自分で入れるかを選べる。
+    const check = { nav: 'check', run: () => go({ view: 'check' }) };
+    if (left) return { icon: Sparkles, text: error.replace(/（[^）]*）$/, '') || `AIがまだ読んでいない服が${left}着あります`, quiet: error, label: '続ける', ...check };
+    if (checks.length) {
+      return checks.some((i) => i.category)
+        ? { icon: ClipboardCheck, text: `読みとりが終わりました。${checks.length}着を確かめてください`, label: '確かめる', ...check }
+        : { icon: ClipboardCheck, text: `名前や色を入れていない服が${checks.length}着あります`, label: '入れる', ...check };
+    }
     if (due.length) {
       const [{ name }] = due;
       const ask = (title) => `「${title}」は、まだほしいですか？${due.length > 1 ? `（ほか${due.length - 1}件）` : ''}`;
       return { icon: Hourglass, text: ask(name.length > 16 ? `${[...name].slice(0, 15).join('')}…` : name), quiet: ask(name), label: '考える', nav: 'wishes', run: () => go({ view: 'wishes' }) };
     }
     if (shouldBackUp({ items, last, later, today })) {
-      return { icon: Download, text: 'この端末の服の記録を、書き出しておきませんか', label: '書き出す', nav: 'backup', run: () => go({ tab: 'settings', view: 'main' }), close: () => { document.querySelector('[data-nav="today"]')?.focus({ preventScroll: true }); keep(LATER, today); setLater(today); } };
+      return { icon: Download, text: 'この端末の服の記録を、書き出しておきませんか', label: '書き出す', nav: 'backup', run: () => go({ tab: 'settings', view: 'main', at: 'backup' }), close: () => { document.querySelector('[data-nav="today"]')?.focus({ preventScroll: true }); keep(LATER, today); setLater(today); } };
     }
     return null;
   };

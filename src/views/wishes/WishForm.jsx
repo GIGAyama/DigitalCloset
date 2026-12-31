@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { useCloset } from '../../closet.jsx';
 import { askDay } from '../../lib/deciding.js';
@@ -6,21 +6,25 @@ import { toPrice } from '../../lib/items.js';
 import { usePhotoInput } from '../../ui/PhotoInput.jsx';
 import { Button, Dialog, Field, Photo, inputClass } from '../../ui/index.jsx';
 import { useToast } from '../../ui/toast.jsx';
+import { useDraft } from '../../ui/useDraft.js';
 import { dayOf } from './useDecide.js';
 
-/**
- * 考え中のものを、自分で足す・直す窓。
- *   wish … 直すもの。足すときは null / memory … 閉じても書きかけを残しておく入れ物（Map）/ onRemove … 消す
- */
-export function WishForm({ wish, memory, onClose, onRemove }) {
+// 窓を閉じても、画面を離れても、書きかけを残しておく。値段を見に、お店のページと行き来しながら書くことが多い。
+const memory = new Map();
+
+/** 考え中のものを、自分で足す・直す窓。wish … 直すもの。足すときは null / onRemove … 消す */
+export function WishForm({ wish, onClose, onRemove }) {
   const { saveWish } = useCloset();
   const showToast = useToast();
-  const key = wish?.id || 'new';
+  const key = wish ? `${wish.id}_${wish.updatedAt}` : 'new';   // 直されたあとは、前の書きかけを出さない
   const [value, setValue] = useState(() => memory.get(key) || { imageUrl: wish?.imageUrl || '', name: wish?.name || '', price: wish?.price ?? '', note: wish?.note || '' });
+  // ほかのアプリへ行っている間にタブが捨てられても、続きから書けるように。
+  const kept = useDraft(`wish_${key}`, value, memory.has(key));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const form = useRef(null);
-  const set = (patch) => { setErrors({}); setValue((v) => { const next = { ...v, ...patch }; memory.set(key, next); return next; }); };
+  const set = useCallback((patch) => { setErrors({}); setValue((v) => { const next = { ...v, ...patch }; memory.set(key, next); return next; }); }, [key]);
+  useEffect(() => { if (kept) set(kept); }, [kept, set]);
   const photos = usePhotoInput({ onPhotos: ([{ image }]) => set({ imageUrl: image }) });
   const field = (name) => ({ name, value: value[name], onChange: (e) => set({ [name]: e.target.value }) });
 

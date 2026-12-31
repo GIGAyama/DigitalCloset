@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCloset } from '../../closet.jsx';
+import { LABELS } from '../../lib/itemEdit.js';
+import { fillBlank } from '../../lib/items.js';
 import { blankItem, coverOf, makeRoom, readingOrder, withShots, withoutMade } from '../../lib/newItem.js';
 import { useItemForm } from '../../ui/ItemForm.jsx';
 import { loadAi, useAi } from '../../ui/ai.jsx';
-import { useAnnounce } from '../../ui/toast.jsx';
+import { useAnnounce, useToast } from '../../ui/toast.jsx';
 
 const NONE = { done: false, textFailed: false, twins: [], seen: null };
 /** AI の部品が、もうこの端末にあるか。 */
@@ -29,6 +31,7 @@ export const useNewItem = (seed) => {
   const ai = useAi();
   const form = useItemForm(seed.value);
   const say = useAnnounce();
+  const showToast = useToast();
   const [photos, setPhotos] = useState(seed.photos);
   const [chosen, setChosen] = useState('');
   const [touched, setTouched] = useState(seed.resumed && seed.step === 'one');
@@ -53,12 +56,17 @@ export const useNewItem = (seed) => {
     Object.assign(said, { agreed: true, off: false });
     const { data, shots, main, image, look, textFailed } = result;
     const before = filled.current;
-    filled.current = makeRoom(now.current.value, before, data).made;
+    const room = makeRoom(now.current.value, before, data);
+    filled.current = room.made;
+    const { next } = fillBlank(room.value, data);
+    const news = Object.keys(LABELS).filter((k) => String(next[k] ?? '') !== String(now.current.value[k] ?? '')).map((k) => LABELS[k]);
     form.change((v) => makeRoom(v, before, data).value);
     await form.take(result);
     setPhotos((all) => withShots(all, order.map((p) => p.id), shots));
     setAnswer({ done: true, textFailed, twins: [], seen: look && { url: image || order[main].image, look } });
-    say('AIの読みとりが終わりました。入力欄を確かめてください');
+    // 2 回めからは、入る所が画面の外のことが多い（品質表示を足して読むと、素材だけが変わる）。何が入ったかを知らせる。
+    if (answer.done) showToast(news.length ? `${news.slice(0, 3).join('・')}${news.length > 3 ? 'など' : ''}を入れました` : '新しく分かったことはありませんでした', news.length ? 'success' : 'info');
+    else say('AIの読みとりが終わりました。入力欄を確かめてください');
     if (!look) return;
     const twins = await loadAi().then((m) => m.findTwins(look, now.current.active)).catch(() => []);
     if (turn.current === mine) setAnswer((a) => ({ ...a, twins }));

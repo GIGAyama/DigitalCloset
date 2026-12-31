@@ -324,6 +324,7 @@ test('元に戻すと、直した項目だけが前の値に戻る（そのあ�
   const edited = tidyItem({ ...old, price: 7777, seasons: ['春', '冬'], updatedAt: 5 });
   const back = backTo(old, edited)({ ...edited, favorite: true, updatedAt: 9 });
   assert.deepEqual(back, { ...old, favorite: true, updatedAt: 9 });
+  assert.deepEqual(backTo(old, edited)(edited), old, 'そのあとに直していなければ、直した日時も元のまま');
   // 直したときに初めてできた項目は、項目ごと無くなる。
   assert.deepEqual(backTo({ id: 'n' }, { id: 'n', memo: '運動会' })({ id: 'n', memo: '運動会', feel: 'hot' }), { id: 'n', feel: 'hot' });
 });

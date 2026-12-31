@@ -33,7 +33,8 @@ export function NavProvider({ first, children }) {
   const scroller = useRef(null);      // 中身をスクロールする <main>
   const layers = useRef([]);          // 開いている重なり。下から順に
   const after = useRef(null);         // 履歴を戻し終えたら行うこと
-  const moving = useRef(0);           // 「戻る」を始めた時刻。2 回押しで 2 つ戻らないように
+  const moving = useRef(0);           // 履歴を動かしはじめた時刻。着いたら 0
+  const queued = useRef(null);        // 着いてから行うこと。動いている間に押された、さいごのもの
   const memory = useRef(new Map());   // 画面の番号 → { top, focus, kept }。戻ってきたときに合わせる
   const tapped = useRef('');          // さいごに押したものの data-nav。Safari では、押してもフォーカスが移らない
 
@@ -57,16 +58,24 @@ export function NavProvider({ first, children }) {
       put({ i, layer: 0, home: isHome(r) ? i : home === i ? -1 : home, route: { ...r, pick: undefined } }, replace);
       setRoute(r);
     };
+    /** 履歴を動かす。着くのは少しあとで、そのとき onPop が呼ばれる。 */
+    const travel = (n) => { moving.current = Date.now(); history.go(n); };
+    /**
+     * 履歴が動いている途中なら、着いてから行う。待たずにもう 1 度動かすと、2 回ぶん戻って、アプリの外へ出てしまう
+     * （遅い端末で、ちがうタブを続けて押したとき）。
+     */
+    const later = (act) => { const busy = Date.now() - moving.current < 1500; if (busy) queued.current = act; return busy; };
     /** 履歴を n 件戻してから then を行う。戻る途中の画面は見せない。 */
     const rewind = (n, then) => {
       layers.current = [];
-      if (n > 0) { after.current = then; history.go(-n); } else then();
+      if (n > 0) { after.current = then; travel(-n); } else then();
     };
     /** 入力の途中なら、見はり（LeaveGuard）に「やめてよいか」を聞いてもらう。 */
     const asked = (go) => { const guard = layers.current.find((l) => l.ask); guard?.ask(go); return Boolean(guard); };
 
     /** 次の画面へ。タブを書かなければ、いまのタブのまま。replace は、いまの画面と入れかえる。 */
     const go = (next, { replace = false, force = false } = {}) => {
+      if (later(() => go(next, { replace, force }))) return;
       if (!force && asked(() => go(next, { replace, force: true }))) return;
       const { i, layer, home, route: from } = at.current;
       const r = { tab: from.tab, view: 'main', ...next };
@@ -77,17 +86,17 @@ export function NavProvider({ first, children }) {
 
     /** 1 つ戻る。重なりが開いていれば、それを閉じる。force は、見はりに聞かずに画面ごと戻る。 */
     const back = ({ force = false } = {}) => {
-      if (Date.now() - moving.current < 500) return;
+      if (Date.now() - moving.current < 500) return;   // 2 回押しで、2 つ戻らないように
       const { i, layer } = at.current;
       const n = layers.current.length && !force ? 1 : layer + 1;
       if (n > i) { rewind(layer, () => show(HOME, 0, true, -1)); return; }
       if (force) layers.current = [];
-      moving.current = Date.now();
-      history.go(-n);
+      travel(-n);
     };
 
     /** タブを変える。どのタブで「戻る」を押しても、まずクローゼットへ戻るようにしておく。 */
     const setTab = (tab, { force = false } = {}) => {
+      if (later(() => setTab(tab, { force }))) return;
       if (!force && asked(() => setTab(tab, { force: true }))) return;
       const { i, home, route: now } = at.current;
       if (now.tab === tab && now.view === 'main') {
@@ -99,7 +108,7 @@ export function NavProvider({ first, children }) {
       const root = Math.max(home, 0);
       if (tab === HOME.tab) {
         layers.current = [];
-        if (home >= 0) history.go(home - i); else rewind(i, () => show(HOME, 0, true, -1));
+        if (home >= 0) travel(home - i); else rewind(i, () => show(HOME, 0, true, -1));
         return;
       }
       rewind(i - root, () => {
@@ -119,9 +128,7 @@ export function NavProvider({ first, children }) {
       return () => { layers.current = layers.current.filter((l) => l !== layer); };
     };
 
-    const onPop = (e) => {
-      const next = e.state?.[KEY];
-      if (!next) return;
+    const arrive = (next) => {
       const now = at.current;
       at.current = next;
       moving.current = 0;
@@ -134,7 +141,7 @@ export function NavProvider({ first, children }) {
       // 見はりの窓は「戻る」で出るので、履歴を持たない。どちらも、そのままにすると書きかけの入力がだまって消える。
       if (top && (moved || top.bare)) {
         after.current = () => { layers.current = layers.current.filter((l) => l !== top); top.close(); };
-        history.go(now.i - next.i);
+        travel(now.i - next.i);
         return;
       }
       if (moved) {
@@ -148,12 +155,20 @@ export function NavProvider({ first, children }) {
         open.slice(next.layer).reverse().forEach((l) => l.close());
       } else if (next.i < now.i) {
         // 閉じた重なりの跡だった。何も起きないと「戻る」が効かないように見えるので、もう 1 つ戻る。
-        history.back();
+        travel(-1);
       } else {
         // 「進む」で跡に来た。閉じた窓は開き直せないので、元の画面へ返す。
         after.current = () => {};
-        history.go(open.length - next.layer);
+        travel(open.length - next.layer);
       }
+    };
+    const onPop = (e) => {
+      if (!e.state?.[KEY]) return;
+      arrive(e.state[KEY]);
+      if (moving.current) return;   // 着いた先から、もう 1 つ動いた
+      const act = queued.current;
+      queued.current = null;
+      act?.();
     };
     return { go, back, setTab, addLayer, onPop, here };
   }, []);

@@ -11,8 +11,12 @@ const REST_MS = 1000;   // 直し終わってから、端末に残すまで
 
 /** 画面に出す値。服の中身に、書きかけの直しを重ねたもの。 */
 export const valueOf = (item, card) => ({ ...toForm(item), ...card?.edit });
-/** AI がはっきり分からなかった服か。中身がまだ空の服も、見てほしいので同じに扱う。 */
-export const isDoubtful = (item, card) => !item.category || card?.guess?.seen.sure === false;
+/**
+ * AI がはっきり分からなかった服か。中身がまだ空の服も、見てほしいので同じに扱う。
+ * 空だったかは、並べたときに決めて、変えない。選んで 1 秒たつと端末に残る（keep）ので、いまの中身で決めると、そこで箱が消えて
+ * 下のボタンが上がり、「これでよい」を押したつもりで「この服は登録しない」を押してしまう。
+ */
+export const isDoubtful = (card) => Boolean(card?.blank) || card?.guess?.seen.sure === false;
 
 /** 候補（seen・add）に、いま選んでいる種類・色と、それで作った中身（made）を付ける。 */
 const guessFor = (remake, item, { seen, add }, categories, colors) => {
@@ -46,7 +50,7 @@ const redo = (remake, item, card, patch, { categories, colors }) => {
 /**
  * 確かめ待ちの服（items）と、1 着ずつの書きかけ。
  *   list    … 並べる順の服。はっきり分からなかった服が先。あとから読み終わった服は下に足すので、いま直している服が動かない
- *   cards   … { 服の ID: { guess: AI の見立て, edit: 書きかけの直し, open: 季節などの欄を開いているか } }
+ *   cards   … { 服の ID: { guess: AI の見立て, blank: 並べたとき、カテゴリが空だったか, edit: 書きかけの直し, open: 季節などの欄を開いているか } }
  *   loading … まだ並べていない服があるか
  *   fold(ID, 開いたか) / edit(ID, 直すところ) / choose(ID, { type } か { color }) / paint(ID, 色の候補の名前) / addOption('colors' など, 名前) → 足せたか
  *   keep(ID) … 書きかけを、確かめ待ちのまま保存する。ID を省くと全部
@@ -64,9 +68,10 @@ export const useCards = (items) => {
     let on = true;
     readGuesses(coming, categories, colors).then((found) => {
       if (!on) return;
-      const rank = (i) => (isDoubtful(i, found[i.id]) ? 0 : 1);
+      const made = Object.fromEntries(coming.map((i) => [i.id, { ...found[i.id], blank: !i.category }]));
+      const rank = (i) => (isDoubtful(made[i.id]) ? 0 : 1);
       const ids = [...coming].sort((a, b) => rank(a) - rank(b) || a.createdAt - b.createdAt).map((i) => i.id);
-      setCards((all) => ({ ...found, ...all }));
+      setCards((all) => ({ ...made, ...all }));
       setOrder((o) => [...o, ...ids.filter((id) => !o.includes(id))]);
     });
     return () => { on = false; };

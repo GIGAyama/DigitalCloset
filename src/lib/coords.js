@@ -30,6 +30,12 @@ export const daysTogether = (ids, wears) => {
   return first.filter((d) => others.every((set) => set.has(d)));
 };
 
+/**
+ * コーデを着た日。手放した服があるときは、残りの服がそろった日で数える。
+ * ［きょう着る］は残りの服だけを記録するので、全部の服で数えると、着ても「まだ着ていない」のままになる。
+ */
+export const coordDays = (ids, byId, wears) => { const rest = wearable(ids, byId); return daysTogether(rest.length > 1 ? rest : ids, wears); };
+
 // --- 一覧の並べかえと、しぼりこみ ---------------------------------------------
 export const COORD_SORTS = { new: '新しい順', rating: '評価の高い順', rest: 'しばらく着ていない順' };
 /** [値, 見せる文字, 残すものの条件] */
@@ -44,7 +50,7 @@ export const arrangeCoords = (coords, { text, star, sort }, byId, wears) => {
   const words = fold(text).split(/\s+/).filter(Boolean);
   const all = (c) => fold([c.name, c.memo, ...c.itemIds.map((id) => byId.get(id)?.name)].join('\n'));
   const [, , keep] = COORD_STARS.find(([v]) => v === star) || COORD_STARS[0];
-  const last = new Map(coords.map((c) => [c.id, daysTogether(c.itemIds, wears)[0] || '']));
+  const last = new Map(coords.map((c) => [c.id, coordDays(c.itemIds, byId, wears)[0] || '']));
   const rule = {
     rating: (a, b) => b.rating - a.rating,
     // まだ 1 度もそろって着ていないものが、いちばん先に来る。

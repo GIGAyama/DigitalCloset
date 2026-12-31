@@ -23,7 +23,7 @@ export const useActions = () => {
         const logs = await addWears(ids, date);
         if (!logs) return false;
         if (!logs.length) { showToast(`${day}は、もう${date > today ? '予定に入れて' : '記録して'}あります`); return false; }
-        const text = date > today ? `${day}に着る予定に入れました` : `${day}着た服に記録しました`;
+        const text = date > today ? `${day}に着る予定に入れました` : `${day}${date === today ? '' : 'に'}着た服に記録しました`;
         showToast(`${count(logs)}${count(logs) && '、'}${text}`, 'success', undo(async () => { await removeWears(logs.map((l) => l.id)); if (away.length) await patchItems(away); }));
         return true;
       },

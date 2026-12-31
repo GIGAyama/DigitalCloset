@@ -120,7 +120,7 @@ test('こわれた控えや、空の控えでは、はじめの画面から', ()
   assert.equal(firstState({ value: {}, photos: [] }, tidyWish({ id: 'w', name: 'コート' })).wish, 'w');
 });
 
-test('まとめて登録するとき、AI に頼むものにだけ印を付ける', () => {
+test('まとめて登録した服は、AI に読んでもらうか、自分で入れる画面に並ぶ', () => {
   assert.deepEqual(toItems([shot('a')], { year: '2024' }), [{ imageUrl: 'a.jpg', purchaseYear: '2024', todo: 'read' }]);
-  assert.deepEqual(toItems([shot('a')], { year: '2024', read: false }), [{ imageUrl: 'a.jpg', purchaseYear: '2024' }]);
+  assert.deepEqual(toItems([shot('a')], { year: '2024', read: false }), [{ imageUrl: 'a.jpg', purchaseYear: '2024', todo: 'check' }]);
 });
