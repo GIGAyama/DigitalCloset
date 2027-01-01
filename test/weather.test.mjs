@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wearDay } from '../src/ai/ask.js';
 import { answer, dayToWear } from '../src/ai/chat.js';
@@ -96,6 +96,66 @@ test('1 日のまとめ（出かけている間の雨・雪・風と、空もよ
   assert.ok(cold.low > cold.min, '朝 5 時の冷えこみは、出かける間の気温に入れない');
 });
 
+// Open-Meteo.com（CC BY 4.0）から 2027-01-01 に受け取った、本物の 1 日。0 時からの 24 時間。
+// 作りものの予報では、きれいな天気しか試せない。寒気が入った日・雨と雪の境目・氷点下の町・「晴れなのに 60%」は、ここで見張る。
+const REAL = {
+  東京: { max: 14.9, min: 1.1,
+    t: '3.7 4.2 4.6 5.3 5.2 4.9 4.8 4.4 4.9 6.8 10.1 12.3 14.8 14.1 13 8.7 6.8 5.3 4.4 3.8 3.1 2.4 1.9 1.5',
+    chance: '96 70 35 10 5 9 12 8 1 0 7 18 29 42 54 57 42 18 0 0 0 0 0 0',
+    mm: '0.1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0',
+    code: '51 1 2 3 2 1 1 0 0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0' },
+  福岡: { max: 9.8, min: 1.5,
+    t: '9.8 9.3 9.6 9.3 7.4 6.2 4.9 3.6 2.4 1.5 1.6 1.7 1.8 1.9 2 2 2 1.8 1.9 2.2 2.4 2.6 2.7 2.8',
+    chance: '71 84 94 100 99 93 88 89 90 84 62 33 10 2 0 0 0 0 0 0 0 0 0 0',
+    mm: '0 0.2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0',
+    code: '3 51 3 2 2 3 3 3 3 3 1 1 1 2 2 1 1 1 1 1 2 2 2 2' },
+  金沢: { max: 5, min: 1.1,
+    t: '3 2.4 2.8 2.3 1.5 1.4 1.3 1.4 2 2.7 4 4.2 3.5 3.2 3.9 4.8 4.6 4.2 3.8 3.7 3.7 3.7 3.5 3.3',
+    chance: '96 96 97 98 99 100 100 98 94 92 92 93 94 96 98 100 100 100 100 100 100 100 100 100',
+    mm: '0.2 0.75 0.45 0.65 0.6 0.4 0.2 0.5 0.4 0.2 0.3 0.7 0.7 1.9 1.2 1.3 1 1 1 0.8 0.8 0.8 0.8 0.8',
+    cm: '0 0.05 0.04 0.32 0.28 0.14 0.07 0.35 0.07 0 0 0 0 0.42 0.07 0.21 0 0 0 0 0 0 0 0',
+    code: '51 53 53 53 85 85 71 85 85 51 51 53 53 85 85 85 55 55 55 53 53 53 53 53' },
+  鳥取: { max: 6, min: 0.1,
+    t: '2.2 2.4 2.8 3 2.6 2 1.8 2.5 3.6 4.5 4.8 4.9 5 5.2 5.4 5.2 4.5 3.5 2.7 2.5 1.9 1.4 1.3 1.3',
+    chance: '24 21 19 18 18 19 20 20 19 20 23 28 35 45 57 65 66 63 61 62 64 65 66 66',
+    mm: '0.2 0.1 0.1 0.1 0 0 0 0 0 0 0.1 0.1 0.1 0.3 0.3 0.3 0.5 0.5 0.5 0.2 0.2 0.2 0.4 0.4',
+    cm: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.14 0.14 0.14 0.07 0.07 0.07 0.28 0.28',
+    code: '51 51 51 51 2 2 45 1 0 0 51 51 51 51 51 51 85 85 85 71 71 71 85 85' },
+  長野: { max: 0.9, min: -3,
+    t: '-0.9 -1.2 -1.3 -1.8 -2.3 -2.2 -2.6 -2.7 -2.4 -1.7 -1 -0.4 0.3 0.8 0.8 0.3 -0.5 -1.2 -1.6 -1.9 -2.1 -2.3 -2.4 -2.8',
+    chance: '100 100 100 100 100 100 100 98 95 90 84 76 69 63 57 51 45 39 33 28 23 20 18 17',
+    mm: '0.5 0.3 0.5 0.2 0.1 0.2 0.1 0.1 0.2 0.2 0.2 0.2 0.1 0.1 0.1 0.1 0.1 0.1 0 0.1 0 0 0 0',
+    cm: '0.35 0.21 0.35 0.14 0.07 0.14 0.07 0.07 0.14 0.14 0.14 0.14 0 0 0 0 0.07 0.07 0 0.07 0 0 0 0',
+    code: '73 73 73 71 71 71 71 71 71 71 71 71 51 51 51 51 71 71 3 71 3 2 1 1' },
+  札幌: { max: 0.9, min: -6.9,
+    t: '0.7 0.6 0.2 0.2 0.2 0.5 0.8 0.7 0.8 0.7 0.2 -0.3 -0.8 -1.2 -1.7 -2.1 -3.9 -5.4 -6 -6.4 -6.8 -6.7 -6.3 -6.6',
+    chance: '100 100 100 100 100 100 100 100 100 100 100 100 100 78 50 33 41 62 78 81 79 78 79 81',
+    mm: '0.8 0.6 1.3 1.9 2.1 2.4 1.4 0.8 0.4 0.5 0.4 0.3 0.2 0.1 0 0 0 0 0 0 0 0 0 0',
+    cm: '0 0.07 0.63 1.19 1.4 1.61 0.91 0.49 0.28 0.35 0.28 0.21 0.14 0.14 0 0 0 0 0 0 0 0 0 0',
+    code: '53 71 73 75 75 75 75 73 73 73 73 73 71 71 2 3 1 1 1 1 2 3 3 3' },
+  札幌の晴れ: { max: -6.5, min: -19.5,
+    t: '-15.6 -16.5 -17.5 -18.3 -18.8 -19.1 -19 -18.6 -17.7 -16.3 -14 -11.1 -8.9 -8 -7.8 -7.7 -7.7 -7.9 -8.3 -9 -9.8 -10.7 -11.9 -13.2',
+    chance: '4 4 4 4 3 2 2 2 3 4 7 11 14 15 15 14 10 5 2 1 3 4 6 8',
+    code: '0 1 1 1 1 1 1 1 1 2 2 1 1 1 1 1 1 1 1 1 1 1 1 2' },
+};
+const real = (name, hour) => dayWeather(Object.fromEntries(['max', 'min', 't', 'chance', 'mm', 'cm', 'code', 'wind'].map((k) => [k, k === 'max' || k === 'min' ? REAL[name][k] : REAL[name][k]?.split(' ').map(Number) || Array(24).fill(0)])), hour);
+
+test('本物の予報を読む（寒気が入った日・雨と雪の境目・氷点下の町・晴れなのに 60%）', () => {
+  const look = (name, ...keys) => keys.map((k) => real(name)[k]);
+  // 夜中の 0 時が 9.8 度、昼は 3.6 度の日。出かけるころの気温で選ぶ。1〜2 度で降るものは、予報が雨と言っても、雪がまじる。
+  assert.deepEqual(look('福岡', 'max', 'low', 'text', 'drop', 'kind'), [4, 2, '10時ごろまで雨か雪', '雨', 'rain']);
+  // 少しだけ雪のまじる雨の日、だんだん雪になる日、0〜1 度の霧雨をはさむ雪の日
+  assert.deepEqual(look('金沢', 'text', 'rain', 'snow', 'mixed'), ['雨', true, false, false]);
+  assert.deepEqual(look('鳥取', 'text', 'rain', 'snow', 'mixed'), ['晴れ時々くもり・11時ごろから雨か雪', true, true, true]);
+  assert.deepEqual(look('長野', 'text', 'mixed', 'drop', 'kind'), ['17時ごろまで雪', false, '雪', 'snow']);
+  // 降る量の出ていない夜も、氷点下なら雪。晴れの日の降水確率も、雪の確率になる。
+  assert.deepEqual([...look('札幌', 'text', 'kind'), real('札幌', 18).text], ['雪', 'snow', '雪']);
+  assert.deepEqual([...look('札幌の晴れ', 'text', 'drop', 'chance'), ...look('東京', 'drop')], ['晴れ', '雪', 20, '雨']);
+  // 57% は、10 きざみでは 60%。60% と見せる日は、雨の日として選ぶ。
+  assert.deepEqual(look('東京', 'chance', 'rain', 'shower', 'text'), [60, true, true, '晴れ・14〜15時ごろ雨']);
+  assert.equal(real('東京', 15).rain, false, 'やんだあと');
+});
+
 let n = 0;
 const it = (name, category, color, seasons = '春夏秋冬', more = {}) => { n += 1; return tidyItem({ id: `w${n}`, name, category, color, seasons: [...seasons], createdAt: Date.UTC(2026, 0, 1), ...more }); };
 const CLOSET = [
@@ -131,6 +191,7 @@ test('予報に合わせて 3 案を選ぶ（暑い日・寒い日・雨の日�
   assert.match(none1.reasons[0], /雨にぬれてもよいもの|雨でぬらさないように/);
   // にわか雨の日に、長靴までは要らない。
   none(picks('2026-08-06', { max: 33, min: 25, wet: from(16, 18), code: 95 }), /レインブーツ/);
+  none(picks('2026-01-15', { max: 14, min: 3, wet: from(15, 15, 0), chance: 57 }), /レインブーツ/);
   const gap = picks('2026-10-20', { max: 21, min: 9 });
   assert.ok(gap.some((x) => /ジャケット|コート/.test(x)), gap.join(' / '));
   assert.ok(gap.reasons.some((x) => /で調節できます/.test(x)), gap.reasons.join(' / '));
@@ -140,6 +201,10 @@ test('予報に合わせて 3 案を選ぶ（暑い日・寒い日・雨の日�
   all(snow, /ダウン.*レインブーツ/);
   assert.match(snow.reasons.join(''), /雪の日なので/);
   assert.match(snow.reasons.join(''), /氷点下/);
+  assert.match(picks('2026-01-20', { max: 1, min: -7, code: 73, cm: 1, wet: from(0, 23) }, { request: '寒い日' }).reasons.join(''), /雪の日なので/, '寒さを自分で選んでも、雪は雪');
+  // 雨のほうが多い雪の日と、コート 1 枚では足りない寒さの日
+  assert.match(picks('2026-01-20', { max: 4, min: 1, code: 85, cm: 0.2, wet: from(0, 23) }).reasons.join(''), /雨や雪の日なので/);
+  assert.match(picks('2026-01-20', { max: -6, min: -18 }).reasons[0], /氷点下\d+度くらいです。「.+」の下にも、暖かいものを重ねてください/);
 });
 
 test('暑さ寒さを自分で選んだら、予報の気温よりも先にする。雨は、予報からも足す', () => {
@@ -249,6 +314,52 @@ test('都市を選ぶまでは、外へ何も送らない。選んだら 1 回�
   }
 });
 
+test('返事の来ないまま止まったら、もう 1 本だけ頼む。つながらなかったときも、2 本まで', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const warn = console.warn;
+  console.warn = () => {};
+  const signals = [];
+  const stuck = (signal) => new Promise((_, no) => { signal.addEventListener('abort', () => no(signal.reason)); });
+  const good = async () => ({ ok: true, json: async () => fake({ start: ymd() }) });
+  const bad = async () => { throw new TypeError('Failed to fetch'); };
+  let replies = [];
+  globalThis.fetch = (url, { signal }) => { signals.push(signal); return replies.shift()(signal); };
+  const town = (n) => ({ pref: '東京都', name: `町${n}`, lat: 35 + n / 100, lng: 139 });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { setPlace, weatherNow } = await import('../src/weather/store.js');
+    replies = [stuck, good];
+    let done = setPlace(town(1));
+    mock.timers.tick(2400);
+    await Promise.resolve();
+    assert.equal(signals.length, 1, 'すぐには頼まない');
+    mock.timers.tick(200);
+    await done;
+    assert.deepEqual([signals.length, weatherNow().failed, Boolean(weatherNow().forecast)], [2, '', true]);
+    assert.ok(signals[0].aborted, '止まっていたほうは、やめる');
+
+    replies = [bad, good];
+    await setPlace(town(2));
+    assert.deepEqual([signals.length, Boolean(weatherNow().forecast)], [4, true], 'つながらなければ、すぐにもう 1 本');
+    replies = [bad, bad];
+    await setPlace(town(3));
+    assert.deepEqual([signals.length, weatherNow().failed, weatherNow().busy], [6, 'blocked', false], '2 本ともだめなら、あきらめる');
+
+    // 待っている間に都市を変えたら、前の都市の分は、もう頼まない。
+    replies = [stuck, good];
+    done = setPlace(town(4));
+    await setPlace(town(5));
+    mock.timers.tick(20_000);
+    await done;
+    assert.deepEqual([signals.length, weatherNow().forecast.lat], [8, 35.05]);
+    await setPlace(null);
+  } finally {
+    mock.timers.reset();
+    console.warn = warn;
+    delete globalThis.localStorage;
+  }
+});
+
 test('相談でも、日にちの書いてある質問には、その日の予報を使う', () => {
   const today = '2026-04-10';   // 金曜日
   const now = new Date(2026, 3, 10, 7);
@@ -273,6 +384,9 @@ test('相談でも、日にちの書いてある質問には、その日の予�
 
   assert.match(ask('きょうの天気は？').text, /札幌市は「.*」[^]*傘を持って/);
   assert.match(ask('きょうの天気は？', { sky: { ...sky, day: dayOf({ start: today }) } }).text, /傘は、いらなさそうです/);
+  const snowy = (max, min) => ask('傘は要る？', { sky: { ...sky, day: dayOf({ start: today, max, min, code: 73, cm: 1, wet: from(0, 23) }) } }).text;
+  assert.match(snowy(3, 0), /傘を持って、すべりにくい靴で/);
+  assert.match(snowy(-2, -6), /最高氷点下2度・最低氷点下6度[^]*すべりにくい靴が安心/);
   const none = ask('きょうの天気は？', { sky: null });
   assert.ok(none.unsure && !none.forecast && /都市を選んで/.test(none.text), none.text);
   assert.ok(!ask('きょうのコーデは？', { sky: null }).forecast);
