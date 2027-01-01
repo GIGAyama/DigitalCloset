@@ -13,7 +13,7 @@ const FORECAST = 'giga_closet_forecast';   // { lat, lng, at 取ってきた時�
 const HOUR = 3600_000;
 const OLD_MS = 3 * HOUR;        // これより前の予報は、取り直す
 const WAIT_MS = 10_000;
-const PATIENT_MS = 2500;        // 前の予報があるときに、新しい予報を待つ長さ。過ぎたら、前の予報で見せる
+const PATIENT_MS = 2500;        // すぐ来るはずの返事を待つ長さ。過ぎたら、前の予報があればそれで見せて、もう 1 本頼む
 const AGAIN_MS = 5 * 60_000;    // うまくいかなかったあと、ひとりでに取り直すまでの長さ。混み合っていて断られたら、向こうの言う長さまで
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -45,17 +45,23 @@ const load = async (place) => {
   turn += 1;
   const mine = turn;
   const stop = new AbortController();
-  const timers = [setTimeout(() => stop.abort(), WAIT_MS), setTimeout(() => { if (turn === mine) set({ patient: false }); }, PATIENT_MS)];
+  const timers = [setTimeout(() => stop.abort(), WAIT_MS)];
+  const slow = new Promise((done) => { timers.push(setTimeout(done, PATIENT_MS)); }).then(() => { if (turn === mine) set({ patient: false }); });
+  const ask = () => fetch(forecastUrl(place), { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: stop.signal });
   set({ busy: true, patient: true, failed: '' });
   let why = 'blocked';
   let rest = AGAIN_MS;
   try {
-    const res = await fetch(forecastUrl(place), { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: stop.signal });
+    // 返事の来ないまま止まる接続が、ときどきある。遅いか、つながらなければ、もう 1 本だけ頼んで、先に届いたほうを使う。
+    const first = ask();
+    const soon = await Promise.race([first.catch(() => null), slow]);
+    if (turn !== mine) return;   // 待っている間に、都市が変わった
+    const res = soon || await Promise.any([first, ask()]);
     // 頼める回数は、同じ回線を使う人（学校など）の分を合わせて数えられる。上限になると断られ、いつまで待てばよいかが付いてくる。
     if (res.status === 429) { why = 'crowded'; rest = Math.max(rest, res.headers.get('retry-after') * 1000 || 0); }
     if (!res.ok) throw new Error(`天気予報の返事が ${res.status} でした`);
     const days = readForecast(await res.json());
-    if (turn !== mine) return;   // 待っている間に、都市が変わった
+    if (turn !== mine) return;
     const next = { lat: place.lat, lng: place.lng, at: Date.now(), days };
     write(FORECAST, next);
     quiet = 0;
@@ -67,6 +73,7 @@ const load = async (place) => {
     set({ busy: false, failed: navigator.onLine === false ? 'offline' : why });
   } finally {
     timers.forEach(clearTimeout);
+    stop.abort();   // 届かなかったほうを、待つのをやめる
   }
 };
 let loading = Promise.resolve();

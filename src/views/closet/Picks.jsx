@@ -9,7 +9,7 @@ import { situationNames } from '../../ui/Situation.jsx';
 import { useToast } from '../../ui/toast.jsx';
 import { useOutfit } from '../../ui/useOutfit.js';
 import { usePlaceDialog } from '../../weather/PlaceDialog.jsx';
-import { Source, Temps, WeatherIcon, timeOf } from '../../weather/Weather.jsx';
+import { Sky, Source, Temps, WeatherIcon, timeOf } from '../../weather/Weather.jsx';
 import { COUNT } from '../coord/useAnswers.js';
 import { usePicks } from '../coord/usePicks.js';
 import { PICKS_BOX, keep } from './memory.js';
@@ -69,7 +69,7 @@ function Head({ day, weather, situation, onOpen, onPlace }) {
         </h2>
         {sky ? (
           <>
-            <p className="flex flex-wrap items-baseline gap-x-2 pr-9 md:pr-0 short:pr-0"><b className="text-sm short:text-xs text-gray-900 leading-snug">{sky.text}</b><span>{about}</span></p>
+            <p className="flex flex-wrap items-baseline gap-x-2 pr-9 md:pr-0 short:pr-0"><b className="text-sm short:text-xs text-gray-900 leading-snug"><Sky text={sky.text} /></b><span>{about}</span></p>
             <div className="flex flex-wrap items-center justify-between gap-x-2">
               <Temps day={sky} />
               <Source />

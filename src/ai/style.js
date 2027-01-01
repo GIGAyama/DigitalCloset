@@ -191,18 +191,19 @@ export const readRequest = (text = '', today = new Date()) => {
 
 /**
  * 天気予報を、要望に重ねる。day は weather/forecast.js の dayWeather() のまとめ。無ければ、要望のまま返す。
- * 暑さ・寒さか季節が書いてあれば、そちらを先にする（「寒い」を選んだ人は、予報の数字より寒く感じている）。雨だけは足す。
+ * 暑さ・寒さか季節が書いてあれば、そちらを先にする（「寒い」を選んだ人は、予報の数字より寒く感じている）。雨と雪だけは足す。
  */
 export const withWeather = (req, day, today = new Date()) => {
   if (!day) return req;
-  const { rain, snow, shower, windy } = day;
-  if (req.temp !== null || req.cold || req.hot || req.freezing || req.named) return { ...req, rain: req.rain || rain, shower: !req.rain && shower };
+  const { snow, mixed, windy } = day;
+  const wet = { rain: req.rain || day.rain, shower: !req.rain && day.shower, snow, mixed };
+  if (req.temp !== null || req.cold || req.hot || req.freezing || req.named) return { ...req, ...wet };
   // 風が強い日は、同じ気温でも寒く感じる。
   const [max, low] = [day.max, day.low].map((n) => n - (windy ? 2 : 0));
   const cold = max < 12 || (max + low) / 2 <= 10;
   const season = cold ? '冬' : seasonAt(max, today);
   return {
-    ...req, season, also: besideOf(season, max, today), cold, hot: max >= 25, temp: day.max, low: day.low, rain: req.rain || rain, shower: !req.rain && shower, snow,
+    ...req, ...wet, season, also: besideOf(season, max, today), cold, hot: max >= 25, temp: day.max, low: day.low,
     freezing: max < 5 || (max < 9 && low < -1) || (snow && max < 8),
     warm: max >= 20, early: !cold && season === '秋' && max >= 16, brisk: !cold && max < 16,
   };
@@ -254,7 +255,9 @@ const single = (p, req) => {
     // 雨を通しにくい上着は、少しだけ前に出す。傘があるので、暑さ寒さに合うことのほうが先。
     if (p.slot === 'outer' && p.dry) s += 0.4;
     if (req.snow && p.type === 'boots') s += 0.5;
-  } else if (p.rainOnly) s -= 1.2;   // 晴れの日の長靴
+  }
+  // 晴れの日の雨具と、少しの間しか降らない日の長靴。
+  if (p.rainOnly && (!req.rain || (req.shower && p.slot === 'shoes'))) s -= 1.2;
   if (p.type === 'coat' && (req.warm || req.early || (req.season === '春' && !req.brisk))) s -= 0.6;
   // 朝でも 10 度ある日に、ダウンは大げさ。
   if (p.type === 'down' && req.temp !== null && !req.cold && !(req.low < 10)) s -= 1.2;
@@ -488,21 +491,22 @@ const q = (p) => `「${p.name}」`;
 /** 季節に合わない服を使うときの、ひとこと。 */
 const offNote = (list, req) => `${list.map(q).join('と')}は${req.season}向きの服ではないので、気温を見て決めてください。`;
 
-const degree = (n) => (n < 0 ? `氷点下${-n}度` : `${n}度`);
+export const degree = (n) => (n < 0 ? `氷点下${-n}度` : `${n}度`);
 /** 天気予報の気温に、この組でどう備えるか。coat … ジャケットの上に重ねたコート */
 const warmth = (parts, req, coat) => {
   const outer = parts.find((p) => p.slot === 'outer');
   const layer = outer || parts.find((p) => p.type === 'cardigan');
   const chill = `朝と夜は${degree(req.low)}くらい`;
   if (coat) return `${chill}なので、上に${q(coat)}を重ねます。`;
-  if (req.cold || req.season === '冬') return !outer ? `${chill}です。上着があると安心です。` : outer.type === 'tailored' ? `${chill}です。上にコートを重ねてください。` : `${chill}ですが、${q(outer)}で備えられます。`;
+  if (req.cold || req.season === '冬') return !outer ? `${chill}です。上着があると安心です。` : outer.type === 'tailored' ? `${chill}です。上にコートを重ねてください。`
+    : req.low < -5 ? `${chill}です。${q(outer)}の下にも、暖かいものを重ねてください。` : `${chill}ですが、${q(outer)}で備えられます。`;
   if (layer && req.low < 18) return `${chill}なので、${q(layer)}で調節できます。`;
   if (req.low < (req.hot ? 18 : 16)) return `${chill}まで下がります。羽織るものがあると安心です。`;
   return parts.every((p) => !isOff(p, req, parts)) ? `どれも、最高${degree(req.temp)}の日に着やすい服です。` : '';
 };
 /** 雨や雪の日の、靴のこと。言うことが無ければ空。 */
 const footing = (parts, req) => {
-  const fall = req.snow ? '雪' : '雨';
+  const fall = req.mixed ? '雨や雪' : req.snow ? '雪' : '雨';
   const shoe = parts.find((p) => p.slot === 'shoes');
   if (!shoe) return `靴は、${fall}にぬれてもよいものを選んでください。`;
   if (forRain(shoe, req) || (req.snow && shoe.type === 'boots')) return `${fall}の日なので、靴は${q(shoe)}にしました。`;

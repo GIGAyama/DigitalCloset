@@ -17,18 +17,20 @@ export function WeatherIcon({ kind, size = 24, className }) {
   return <Icon size={size} className={cx('shrink-0', color, className)} aria-hidden="true" />;
 }
 
+/** 「晴れ時々くもり・11時ごろから雨か雪」。1 行に入らなければ、まず「・」で分ける。言葉の切れ目だけに任せると、「雪」の 1 文字が次の行に残る。 */
+export const Sky = ({ text }) => text.match(/[^・]+・?/g).map((x) => <span key={x} className="inline-block">{x}</span>);
+
 const degree = (n) => `${n < 0 ? '−' : ''}${Math.abs(n)}℃`;
 const spoken = (n) => `${n < 0 ? '氷点下' : ''}${Math.abs(n)}度`;
 /** 最高・最低気温と降水確率。絵と色だけにせず、言葉を添える。 */
 export function Temps({ day, className }) {
-  const wet = day.snow ? '雪' : '雨';
   return (
     <span className={className}>
-      <span className="sr-only">最高{spoken(day.max)}、最低{spoken(day.min)}{day.chance !== null && `、${wet}の確率${day.chance}パーセント`}</span>
+      <span className="sr-only">最高{spoken(day.max)}、最低{spoken(day.min)}{day.chance !== null && `、${day.drop}の確率${day.chance}パーセント`}</span>
       <span aria-hidden="true" className="flex flex-wrap gap-x-2">
         <span className="whitespace-nowrap">最高<b className="text-red-700 ml-0.5">{degree(day.max)}</b></span>
         <span className="whitespace-nowrap">最低<b className="text-blue-700 ml-0.5">{degree(day.min)}</b></span>
-        {day.chance !== null && <span className="whitespace-nowrap">{wet}<b className="ml-0.5">{day.chance}%</b></span>}
+        {day.chance !== null && <span className="whitespace-nowrap">{day.drop}<b className="ml-0.5">{day.chance}%</b></span>}
       </span>
     </span>
   );
@@ -49,10 +51,13 @@ const WHY = {
 /** 「きのう21時」のように、予報を取ってきた時刻。 */
 export const timeOf = (at) => { const d = new Date(at); const day = ymd(d); return `${day === ymd() ? '' : ago(day, ymd())}${d.getHours()}時`; };
 
+// 氷点下の雪は、傘が無くてもぬれにくい。
 const advice = (day) => [
-  day.snow ? '足元に気をつけてください。' : day.rain ? '傘を忘れずに。' : day.maybe ? '折りたたみ傘があると安心です。' : '',
-  day.windy ? '風が強くなりそうです。' : '',
-].join('');
+  day.rain && (day.max > 0 || !day.snow) && '傘を忘れずに。',
+  day.snow && `足元に${day.max > 0 ? 'も' : ''}気をつけてください。`,
+  day.maybe && (day.drop === '雪' ? '雪が降るかもしれません。' : '折りたたみ傘があると安心です。'),
+  day.windy && '風が強くなりそうです。',
+].filter(Boolean).join('');
 
 /**
  * コーデのタブと設定に置く、天気の欄。
@@ -79,7 +84,7 @@ export function WeatherBox({ day, weather, onPlace, className }) {
         {sky ? <WeatherIcon kind={sky.kind} size={36} className="short:hidden" /> : waiting ? <Loader2 size={28} className="shrink-0 mx-1 animate-spin text-gray-500 short:hidden" aria-hidden="true" /> : <CloudOff size={32} className="shrink-0 text-gray-600 short:hidden" aria-hidden="true" />}
         {sky ? (
           <div className="min-w-0">
-            <p className="font-bold text-gray-900 leading-snug"><span className="sr-only">{day}の{place.name}は、</span>{sky.text}</p>
+            <p className="font-bold text-gray-900 leading-snug"><span className="sr-only">{day}の{place.name}は、</span><Sky text={sky.text} /></p>
             <Temps day={sky} className="block text-sm text-gray-700 mt-0.5" />
           </div>
         ) : <p role="status" className="text-sm text-gray-700 leading-relaxed">{waiting ? '天気予報を見ています…' : <><b className="block text-gray-900">天気予報を取れませんでした</b>{WHY[failed]}いまの季節に合わせて選びます。</>}</p>}

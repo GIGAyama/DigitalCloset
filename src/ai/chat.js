@@ -14,7 +14,7 @@ import { eventChoices, lastTime, lastYear, wornByDay } from '../lib/days.js';
 import { toMetadata } from './advice.js';
 import { helpWith, isCare } from './care.js';
 import { NEUTRALS, colorInText } from './color.js';
-import { colorFit, matchingColors, mergeRequest, profile, readAs, readRequest, suggest } from './style.js';
+import { colorFit, degree, matchingColors, mergeRequest, profile, readAs, readRequest, suggest } from './style.js';
 import { AGAIN, BEYOND, COUNTING, ELSE, HAVING, MONEY, NAMED, amountIn, dayIn, hasLeftover, isFollow, isPast, isPicking, isSky, lengthIn, mentioned, narrow, nthIn, outfitAsks, spanIn, threadOf, wearDay } from './ask.js';
 
 const q = (p) => `「${p.name}」`;
@@ -369,13 +369,13 @@ export const dayToWear = ({ text, history = [], today = ymd(), now = new Date() 
   const thread = AGAIN.test(t) || isFollow(t, now) ? threadOf(history, now).reverse() : [];
   return [t, ...thread].map((x) => wearDay(x, today)).find(Boolean) || (isSky(t) ? today : '');
 };
-const forecastText = ({ date, name, day }, today) => `${ago(date, today)}の${name}は「${day.text}」、最高${day.max}度・最低${day.min}度の予報です。`;
+const forecastText = ({ date, name, day }, today) => `${ago(date, today)}の${name}は「${day.text}」、最高${degree(day.max)}・最低${degree(day.min)}の予報です。`;
 /** 「きょうの天気は？」「傘は要る？」。予報があるときだけ答える。 */
 const fromSky = (t, { sky, today }) => {
   if (!isSky(t)) return null;
   if (!sky) return { ...say('その日の天気予報は、見られませんでした。「コーデ」の画面で都市を選んでおくと、きょうから7日分の天気に答えます。'), unsure: true };
-  const { rain, snow, maybe, chance } = sky.day;
-  return { ...say([forecastText(sky, today), snow ? '雪に備えて、足元はすべりにくい靴が安心です。' : rain ? '傘を持って出かけてください。' : maybe ? '折りたたみ傘があると安心です。' : '傘は、いらなさそうです。', chance !== null && `降水確率は、いちばん高い時間で${chance}%です。`].filter(Boolean).join('\n')), forecast: true };
+  const { rain, snow, max, maybe, chance, drop } = sky.day;
+  return { ...say([forecastText(sky, today), snow && max > 0 ? '傘を持って、すべりにくい靴で出かけてください。' : snow ? '雪に備えて、足元はすべりにくい靴が安心です。' : rain ? '傘を持って出かけてください。' : maybe && drop === '雪' ? '雪が降るかもしれません。足元に気をつけてください。' : maybe ? '折りたたみ傘があると安心です。' : '傘は、いらなさそうです。', chance !== null && `降水確率は、いちばん高い時間で${chance}%です。`].filter(Boolean).join('\n')), forecast: true };
 };
 
 /** コーデを考える。前の話の続きなら、もとの質問に重ねて読む。 */
